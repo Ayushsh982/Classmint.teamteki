@@ -45,7 +45,7 @@ class Menus
      */
     public function modifyAdminBar(WP_Admin_Bar $bar): void
     {
-        if (!is_user_logged_in()){
+        if (!is_user_logged_in()) {
             return;
         }
 
@@ -63,21 +63,21 @@ class Menus
                 'title'  => $hostinger_icon . esc_html__('Hostinger', 'hostinger-wp-menu-package'),
             ]);
 
-	        foreach ($menu_items as $menu_item) {
-		        $menu_item_data = [
-			        'id'     => $menu_item['id'],
-			        'parent' => 'hostinger_admin_bar',
-			        'group'  => null,
-			        'title'  => $menu_item['title'],
-			        'href'   => $menu_item['href'],
-		        ];
+            foreach ($menu_items as $menu_item) {
+                $menu_item_data = [
+                    'id'     => $menu_item['id'],
+                    'parent' => 'hostinger_admin_bar',
+                    'group'  => null,
+                    'title'  => $menu_item['title'],
+                    'href'   => $menu_item['href'],
+                ];
 
-		        if( isset( $menu_item['meta'] ) ){
-			        $menu_item_data['meta'] = $menu_item['meta'];
-		        }
+                if (isset($menu_item['meta'])) {
+                    $menu_item_data['meta'] = $menu_item['meta'];
+                }
 
-		        $bar->add_menu($menu_item_data);
-	        }
+                $bar->add_menu($menu_item_data);
+            }
         }
     }
 
@@ -89,7 +89,9 @@ class Menus
     public function addMenuClass(mixed $classes): mixed
     {
 
-        if (!is_string( $classes)) return $classes;
+        if (!is_string($classes)) {
+            return $classes;
+        }
 
         $classes .= ' hostinger-hide-main-menu-item';
 
@@ -108,6 +110,10 @@ class Menus
         $submenus = self::getMenuSubpages();
 
         if (empty($submenus)) {
+            return false;
+        }
+
+        if (!$this->canViewMainPage($submenus)) {
             return false;
         }
 
@@ -133,15 +139,78 @@ class Menus
      */
     public function render(): void
     {
-        if ($this->hasLoadedMainContent() && !empty(self::isSubmenuItemsHidden())) {
-            do_action('hostinger_main_menu_content');
-        } else {
-            $submenus = self::getMenuSubpages();
+        if ($this->isMainContentMode()) {
+            if (!current_user_can(self::getMainMenuContentCapability(self::getMenuSubpages()))) {
+                $this->denyAccess();
+                return;
+            }
 
-            if (!empty($submenus)) {
-                call_user_func($submenus[0]['callback']);
+            do_action('hostinger_main_menu_content');
+            return;
+        }
+
+        $submenu = self::getFirstAccessibleSubpage(self::getMenuSubpages());
+
+        if ($submenu === null) {
+            $this->denyAccess();
+            return;
+        }
+
+        call_user_func($submenu['callback']);
+    }
+
+    public static function getFirstAccessibleSubpage(array $submenus): ?array
+    {
+        foreach ($submenus as $submenu) {
+            if (!is_array($submenu) || empty($submenu['callback']) || !is_callable($submenu['callback'])) {
+                continue;
+            }
+
+            if (current_user_can(self::getSubpageCapability($submenu))) {
+                return $submenu;
             }
         }
+
+        return null;
+    }
+
+    public static function getMainMenuContentCapability(array $submenus): string
+    {
+        $first = reset($submenus);
+        $default = is_array($first) ? self::getSubpageCapability($first) : 'manage_options';
+
+        $capability = apply_filters('hostinger_main_menu_content_capability', $default);
+
+        return is_string($capability) && $capability !== '' ? $capability : 'manage_options';
+    }
+
+    private static function getSubpageCapability(array $submenu): string
+    {
+        $capability = $submenu['capability'] ?? '';
+
+        return is_string($capability) && $capability !== '' ? $capability : 'manage_options';
+    }
+
+    private function canViewMainPage(array $submenus): bool
+    {
+        if ($this->isMainContentMode()) {
+            return current_user_can(self::getMainMenuContentCapability($submenus));
+        }
+
+        return self::getFirstAccessibleSubpage($submenus) !== null;
+    }
+
+    private function isMainContentMode(): bool
+    {
+        return $this->hasLoadedMainContent() && self::isSubmenuItemsHidden();
+    }
+
+    private function denyAccess(): void
+    {
+        wp_die(
+            esc_html__('Sorry, you are not allowed to access this page.', 'hostinger-wp-menu-package'),
+            403
+        );
     }
 
     /**
@@ -149,15 +218,10 @@ class Menus
      */
     public static function renderMenuNavigation(): string
     {
-        ob_start();
+        // Old menu navigation removed.
+        // Should cleanup this function in later versions.
 
-        require_once __DIR__ . DIRECTORY_SEPARATOR . 'templates' . DIRECTORY_SEPARATOR . 'menu.php';
-
-        $content = ob_get_contents();
-
-        ob_end_clean();
-
-        return $content;
+        return '';
     }
 
     /**

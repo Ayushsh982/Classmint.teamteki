@@ -11,6 +11,7 @@ import { useGeneralStoreData, useSettingsStore } from "@/stores";
 import {
 	ModalName,
 	SectionItem,
+	SettingsSaveOptions,
 	ToggleableSettingsData
 } from "@/types";
 import { SECTION_ID } from "@/types/models/components/sectionCardModels";
@@ -23,7 +24,7 @@ import {
 } from "@/utils/helpers";
 import {toast} from "vue3-toastify";
 
-const { fetchSettingsData, updateSettingsData, regenerateByPassCode } =
+const { fetchSettingsData, updateSettingsData, regenerateByPassCode, clearCache } =
 	useSettingsStore();
 
 const { settingsData } = storeToRefs(useSettingsStore());
@@ -39,7 +40,13 @@ const isPageLoading = ref(false);
 
 const HOSTINGER_FREE_DOMAINS = /hostingersite\.com|hostinger\.dev/;
 
+type AgentProtocol = "mcp" | "a2a";
+
 const llmMasterToggle = ref(false);
+
+const hasExternalLlmsTxt = ref(llmstxtFileUserGenerated);
+
+const isClearingCache = ref(false);
 
 const isLLMSSectionDisabled = computed(
 	() => isFreeDomain.value || !isHostingerPlatform.value
@@ -75,6 +82,23 @@ const maintenanceSection = computed(() => [
 		copyLink: settingsData.value?.bypassCode
 			? `${siteUrl}/?bypass_code=${settingsData.value.bypassCode}`
 			: undefined
+	}
+]);
+
+const isCacheSectionDisabled = computed(() => !isHostingerPlatform.value);
+
+const performanceSection = computed(() => [
+	{
+		id: SECTION_ID.CLEAR_CACHE,
+		title: translate("hostinger_tools_clear_cache"),
+		description: translate("hostinger_tools_clear_cache_description"),
+		isVisible: true,
+		sideButton: {
+			text: translate("hostinger_tools_clear_cache_cta"),
+			isLoading: isClearingCache.value,
+			isDisabled: isCacheSectionDisabled.value,
+			onClick: onClearCache
+		}
 	}
 ]);
 
@@ -166,13 +190,22 @@ const llmsSection = computed(() => {
 			toggleValue: settingsData.value?.optinMcp,
 			learnMoreLink:
 				"https://support.hostinger.com/en/articles/11729400-ai-agent-access-smart-ai-discovery",
-			sideButtons: [{
-				id: "hostinger_tools_optin_mcp_copy_agent_url",
-				text: translate("hostinger_tools_copy_agent_url"),
-				isDisabled: !settingsData.value?.optinMcp,
-				onClick: copyAgentUrl,
-				variant: "outline" as const
-			}],
+			sideButtons: [
+				{
+					id: "hostinger_tools_optin_mcp_copy_mcp_url",
+					text: translate("hostinger_tools_copy_mcp_url"),
+					isDisabled: !settingsData.value?.optinMcp,
+					onClick: () => copyAgentUrl("mcp"),
+					variant: "outline" as const
+				},
+				{
+					id: "hostinger_tools_optin_mcp_copy_a2a_url",
+					text: translate("hostinger_tools_copy_a2a_url"),
+					isDisabled: !settingsData.value?.optinMcp,
+					onClick: () => copyAgentUrl("a2a"),
+					variant: "outline" as const
+				}
+			],
 		}
 	];
 
@@ -190,16 +223,18 @@ const llmsSectionHeaderToggle = computed(() => {
 
 			if (!settingsData.value) return;
 
+			const enableLlmsTxt = value && !hasExternalLlmsTxt.value;
+
 			const updatedSettings = {
 				...settingsData.value,
-				enableLlmsTxt: value,
+				enableLlmsTxt,
 				optinMcp: value
 			};
 
 			const success = await updateSettingsData(updatedSettings);
 
 			if (success && settingsData.value) {
-				settingsData.value.enableLlmsTxt = value;
+				settingsData.value.enableLlmsTxt = enableLlmsTxt;
 				settingsData.value.optinMcp = value;
 			}
 		}
@@ -306,17 +341,19 @@ const onSaveSection = (value: boolean, item: SectionItem) => {
 };
 
 const onSaveLLmsSection = async (isEnabled: boolean, item: SectionItem) => {
-	const updateSetting = async () => {
-		await onUpdateSettings(isEnabled, item);
+	const updateSetting = async (options: SettingsSaveOptions = {}) => {
+		const success = await onUpdateSettings(isEnabled, item, options);
 
 		// Update the master toggle state based on current settings
 		llmMasterToggle.value = !!(
 			settingsData.value?.enableLlmsTxt || settingsData.value?.optinMcp
 		);
+
+		return success;
 	};
 
 	if (
-		llmstxtFileUserGenerated &&
+		hasExternalLlmsTxt.value &&
 		isEnabled &&
 		item.id === SECTION_ID.ENABLE_LLMS_TXT
 	) {
@@ -324,8 +361,10 @@ const onSaveLLmsSection = async (isEnabled: boolean, item: SectionItem) => {
 			ModalName.EnableLlmsTxtModal,
 			{
 				data: {
-					onConfirm: () => {
-						updateSetting();
+					onConfirm: async () => {
+						if (await updateSetting({ replaceLlmsTxt: true })) {
+							hasExternalLlmsTxt.value = false;
+						}
 					}
 				}
 			},
@@ -338,14 +377,19 @@ const onSaveLLmsSection = async (isEnabled: boolean, item: SectionItem) => {
 	await updateSetting();
 };
 
-const onUpdateSettings = async (value: boolean, item: SectionItem) => {
-	if (!settingsData.value) return;
+const onUpdateSettings = async (
+	value: boolean,
+	item: SectionItem,
+	options: SettingsSaveOptions = {}
+) => {
+	if (!settingsData.value) return false;
 
 	const id = kebabToCamel(item.id) as keyof ToggleableSettingsData;
 
 	const updatedSettings = {
 		...settingsData.value,
-		[id]: value
+		[id]: value,
+		...options
 	};
 
 	const success = await updateSettingsData(updatedSettings);
@@ -353,12 +397,22 @@ const onUpdateSettings = async (value: boolean, item: SectionItem) => {
 	if (success && settingsData.value) {
 		settingsData.value[id] = value;
 	}
+
+	return success;
 };
 
-const copyAgentUrl = () => {
-	const domain = location.host;
-	const agentUrl = `websites-agents.hostinger.com/${domain}/mcp`;
-	navigator.clipboard.writeText(agentUrl);
+const onClearCache = async () => {
+	if (isClearingCache.value) return;
+
+	isClearingCache.value = true;
+	await clearCache();
+	isClearingCache.value = false;
+};
+
+const copyAgentUrl = (protocol: AgentProtocol) => {
+	navigator.clipboard.writeText(
+		`https://websites-agents.hostinger.com/${location.host}/${protocol}`
+	);
 	toast.success(translate("hostinger_tools_copied_successfully"));
 };
 
@@ -394,7 +448,7 @@ const copyAgentUrl = () => {
         :is-disabled="isLLMSSectionDisabled"
         :header-toggle="llmsSectionHeaderToggle"
         :warning="
-          !isLLMSSectionDisabled && llmstxtFileUserGenerated
+          !isLLMSSectionDisabled && hasExternalLlmsTxt
             ? translate(
               'hostinger_tools_llms_txt_external_file_found',
             )
@@ -456,6 +510,13 @@ const copyAgentUrl = () => {
         :title="translate('hostinger_tools_redirects')"
         :section-items="redirectsSection"
         @save-section="onSaveSection"
+      />
+
+      <SectionCard
+        :is-loading="isPageLoading"
+        :title="translate('hostinger_tools_performance')"
+        :section-items="performanceSection"
+        :is-disabled="isCacheSectionDisabled"
       />
     </div>
   </div>

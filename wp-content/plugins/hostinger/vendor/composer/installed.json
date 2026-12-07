@@ -2,17 +2,17 @@
     "packages": [
         {
             "name": "automattic/jetpack-autoloader",
-            "version": "dev-trunk",
-            "version_normalized": "dev-trunk",
+            "version": "v5.0.23",
+            "version_normalized": "5.0.23.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-autoloader.git",
-                "reference": "eb6d2fb7544e249df6cfa59cb9b9e88e6cb75263"
+                "reference": "d11b2d621035dcb920abce8ae09bebd5da5f9ff8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-autoloader/zipball/eb6d2fb7544e249df6cfa59cb9b9e88e6cb75263",
-                "reference": "eb6d2fb7544e249df6cfa59cb9b9e88e6cb75263",
+                "url": "https://api.github.com/repos/Automattic/jetpack-autoloader/zipball/d11b2d621035dcb920abce8ae09bebd5da5f9ff8",
+                "reference": "d11b2d621035dcb920abce8ae09bebd5da5f9ff8",
                 "shasum": ""
             },
             "require": {
@@ -20,12 +20,11 @@
                 "php": ">=7.2"
             },
             "require-dev": {
-                "automattic/phpunit-select-config": "^1.0.5-alpha",
+                "automattic/phpunit-select-config": "^1.0.9",
                 "composer/composer": "^2.2",
                 "yoast/phpunit-polyfills": "^4.0.0"
             },
-            "time": "2026-04-27T20:58:22+00:00",
-            "default-branch": true,
+            "time": "2026-08-11T18:32:06+00:00",
             "type": "composer-plugin",
             "extra": {
                 "class": "Automattic\\Jetpack\\Autoloader\\CustomAutoloaderPlugin",
@@ -64,23 +63,23 @@
                 "wordpress"
             ],
             "support": {
-                "source": "https://github.com/Automattic/jetpack-autoloader/tree/trunk"
+                "source": "https://github.com/Automattic/jetpack-autoloader/tree/v5.0.23"
             },
             "install-path": "../automattic/jetpack-autoloader"
         },
         {
             "name": "hostinger/hostinger-wp-helper",
-            "version": "1.0.13",
-            "version_normalized": "1.0.13.0",
+            "version": "1.0.23",
+            "version_normalized": "1.0.23.0",
             "source": {
                 "type": "git",
-                "url": "git@github.com:hostinger/hostinger-wp-helper.git",
-                "reference": "0f8c2eb4d9516a0bfe985f09770b66aa6d974136"
+                "url": "https://github.com/hostinger/hostinger-wp-helper.git",
+                "reference": "3befc2030a6551c55264615b0ddaed2e8d9d2bcf"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/hostinger/hostinger-wp-helper/zipball/0f8c2eb4d9516a0bfe985f09770b66aa6d974136",
-                "reference": "0f8c2eb4d9516a0bfe985f09770b66aa6d974136",
+                "url": "https://api.github.com/repos/hostinger/hostinger-wp-helper/zipball/3befc2030a6551c55264615b0ddaed2e8d9d2bcf",
+                "reference": "3befc2030a6551c55264615b0ddaed2e8d9d2bcf",
                 "shasum": ""
             },
             "require": {
@@ -88,10 +87,12 @@
                 "php": ">=8.0"
             },
             "require-dev": {
+                "10up/wp_mock": "^1.1",
                 "phpunit/phpunit": "^9.6.33",
-                "yoast/phpunit-polyfills": "^2.0"
+                "squizlabs/php_codesniffer": "^4.0",
+                "yoast/phpunit-polyfills": "^2.0 || ^4.0"
             },
-            "time": "2026-04-02T13:20:06+00:00",
+            "time": "2026-11-16T08:15:31+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -100,22 +101,25 @@
                     "Hostinger\\Tests\\": "tests/phpunit"
                 }
             },
+            "license": [
+                "proprietary"
+            ],
             "description": "A PHP package with core functions for Hostinger WordPress plugins.",
             "install-path": "../hostinger/hostinger-wp-helper"
         },
         {
             "name": "hostinger/hostinger-wp-menu-manager",
-            "version": "1.2.20",
-            "version_normalized": "1.2.20.0",
+            "version": "1.2.69",
+            "version_normalized": "1.2.69.0",
             "source": {
                 "type": "git",
-                "url": "git@github.com:hostinger/hostinger-wp-menu-manager.git",
-                "reference": "937e866a6c7db2ae9e9549a8f57c1ff922117ed2"
+                "url": "https://github.com/hostinger/hostinger-wp-menu-manager.git",
+                "reference": "e9a68e793b976d6da72f251463bfdf055fcaf50d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/hostinger/hostinger-wp-menu-manager/zipball/937e866a6c7db2ae9e9549a8f57c1ff922117ed2",
-                "reference": "937e866a6c7db2ae9e9549a8f57c1ff922117ed2",
+                "url": "https://api.github.com/repos/hostinger/hostinger-wp-menu-manager/zipball/e9a68e793b976d6da72f251463bfdf055fcaf50d",
+                "reference": "e9a68e793b976d6da72f251463bfdf055fcaf50d",
                 "shasum": ""
             },
             "require": {
@@ -126,7 +130,7 @@
                 "squizlabs/php_codesniffer": "^3.0",
                 "yoast/phpunit-polyfills": "^2.0"
             },
-            "time": "2025-08-18T12:17:45+00:00",
+            "time": "2026-11-12T12:53:27+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {

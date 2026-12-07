@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import Button from "@/components/Button/Button.vue";
 import { useGeneralStoreData } from "@/stores";
-import { EditSiteButton, HeaderButton, PreviewSiteButton } from "@/types";
+import { HeaderButton } from "@/types";
 
 const props = defineProps<Props>();
 
@@ -10,8 +10,8 @@ const { siteUrl, editSiteUrl } = useGeneralStoreData();
 type Props = {
 	title?: string;
 	headerButton?: HeaderButton;
-	previewSiteButton?: PreviewSiteButton;
-	editSiteButton?: EditSiteButton;
+	previewSiteButton?: HeaderButton;
+	editSiteButton?: HeaderButton;
 };
 </script>
 
@@ -29,12 +29,11 @@ type Props = {
           <Button
             v-if="headerButton"
             class="wrapper__button"
-            :to="headerButton?.href"
+            :to="headerButton.href"
             size="small"
             variant="outline"
             :target="headerButton.href ? '_blank' : undefined"
             icon-append="icon-launch"
-            @click="headerButton?.onClick"
           >
             {{ headerButton.text }}
           </Button>
@@ -44,9 +43,8 @@ type Props = {
             :to="siteUrl"
             size="small"
             variant="outline"
-            :target="siteUrl ? '_blank' : undefined"
+            target="_blank"
             icon-prepend="icon-visibility"
-            @click="previewSiteButton?.onClick"
           >
             {{ previewSiteButton.text }}
           </Button>
@@ -56,9 +54,8 @@ type Props = {
             :to="editSiteUrl"
             size="small"
             variant="outline"
-            :target="editSiteUrl ? '_blank' : undefined"
+            target="_blank"
             icon-prepend="icon-launch"
-            @click="editSiteButton?.onClick"
           >
             {{ editSiteButton.text }}
           </Button>

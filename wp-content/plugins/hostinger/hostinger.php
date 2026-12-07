@@ -3,9 +3,9 @@
  * Plugin Name: Hostinger Tools
  * Plugin URI: https://hostinger.com
  * Description: Hostinger WordPress plugin.
- * Version: 3.0.66
+ * Version: 3.0.84
  * Requires at least: 5.5
- * Tested up to: 6.9
+ * Tested up to: 7.1
  * Requires PHP: 8.1
  * Author: Hostinger
  * License: GPL v3
@@ -24,7 +24,7 @@ use Hostinger\WpMenuManager\Manager;
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'HOSTINGER_WORDPRESS_PLUGIN_VERSION', '3.0.66' );
+define( 'HOSTINGER_WORDPRESS_PLUGIN_VERSION', '3.0.84' );
 
 if ( ! defined( 'HOSTINGER_ABSPATH' ) ) {
     define( 'HOSTINGER_ABSPATH', plugin_dir_path( __FILE__ ) );
@@ -40,6 +40,10 @@ if ( ! defined( 'HOSTINGER_PLUGIN_URL' ) ) {
 
 if ( ! defined( 'HOSTINGER_ASSETS_URL' ) ) {
     define( 'HOSTINGER_ASSETS_URL', plugin_dir_url( __FILE__ ) . 'assets/' );
+}
+
+if ( ! defined( 'HOSTINGER_PROXY_API_HOST' ) ) {
+    define( 'HOSTINGER_PROXY_API_HOST', 'wh-wordpress-proxy-api.hostinger.io' );
 }
 
 if ( ! defined( 'HOSTINGER_VUE_ASSETS_URL' ) ) {

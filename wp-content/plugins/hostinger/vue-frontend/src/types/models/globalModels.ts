@@ -1,4 +1,3 @@
-// Header is imported but not used in this file
 export const Colors = [
 	"primary",
 	"primary-light",
@@ -34,18 +33,5 @@ export type Color = (typeof Colors)[number];
 
 export type HeaderButton = {
 	text: string;
-	href: string;
-	onClick?: () => void;
-};
-
-export type PreviewSiteButton = {
-	text: string;
-	href: string;
-	onClick?: () => void;
-};
-
-export type EditSiteButton = {
-	text: string;
-	href: string;
-	onClick?: () => void;
+	href?: string;
 };

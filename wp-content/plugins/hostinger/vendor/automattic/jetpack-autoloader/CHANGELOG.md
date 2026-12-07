@@ -5,12 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [5.0.17-alpha] - unreleased
+## [5.0.23] - 2026-08-11
+### Removed
+- Stop applying the root package's `exclude-from-classmap` autoload setting when generating the Jetpack class map. [#51179]
 
-This is an alpha version! The changes listed here are not final.
+## [5.0.22] - 2026-08-03
+### Fixed
+- Honor the root package's `exclude-from-classmap` autoload setting when generating the Jetpack class map, matching Composer's own behavior. It was previously parsed but never applied. [#50369]
 
+## [5.0.21] - 2026-07-13
 ### Changed
-- Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency.
+- Internal updates.
+
+## [5.0.20] - 2026-06-15
+### Changed
+- Internal updates.
+
+## [5.0.19] - 2026-06-08
+### Changed
+- Internal updates.
+
+## [5.0.18] - 2026-05-19
+### Changed
+- Internal updates.
+
+## [5.0.17] - 2026-05-04
+### Changed
+- Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
 
 ## [5.0.16] - 2026-02-16
 ### Changed
@@ -469,7 +490,13 @@ This is an alpha version! The changes listed here are not final.
 
 - Add Custom Autoloader
 
-[5.0.17-alpha]: https://github.com/Automattic/jetpack-autoloader/compare/v5.0.16...v5.0.17-alpha
+[5.0.23]: https://github.com/Automattic/jetpack-autoloader/compare/v5.0.22...v5.0.23
+[5.0.22]: https://github.com/Automattic/jetpack-autoloader/compare/v5.0.21...v5.0.22
+[5.0.21]: https://github.com/Automattic/jetpack-autoloader/compare/v5.0.20...v5.0.21
+[5.0.20]: https://github.com/Automattic/jetpack-autoloader/compare/v5.0.19...v5.0.20
+[5.0.19]: https://github.com/Automattic/jetpack-autoloader/compare/v5.0.18...v5.0.19
+[5.0.18]: https://github.com/Automattic/jetpack-autoloader/compare/v5.0.17...v5.0.18
+[5.0.17]: https://github.com/Automattic/jetpack-autoloader/compare/v5.0.16...v5.0.17
 [5.0.16]: https://github.com/Automattic/jetpack-autoloader/compare/v5.0.15...v5.0.16
 [5.0.15]: https://github.com/Automattic/jetpack-autoloader/compare/v5.0.14...v5.0.15
 [5.0.14]: https://github.com/Automattic/jetpack-autoloader/compare/v5.0.13...v5.0.14
