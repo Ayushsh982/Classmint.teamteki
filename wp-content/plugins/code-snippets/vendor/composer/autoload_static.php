@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit1b291557f4b8130f2c07ad0bf3138d2b
+class ComposerStaticInit118984772f6b448937a6130f407c8a8b
 {
     public static $files = array (
         'b1ada0eb618777c05225569c0c6d0f01' => __DIR__ . '/../..' . '/php/Admin/Menus/Manage/Manage_Menu.php',
@@ -263,9 +263,9 @@ class ComposerStaticInit1b291557f4b8130f2c07ad0bf3138d2b
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit1b291557f4b8130f2c07ad0bf3138d2b::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit1b291557f4b8130f2c07ad0bf3138d2b::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit1b291557f4b8130f2c07ad0bf3138d2b::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit118984772f6b448937a6130f407c8a8b::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit118984772f6b448937a6130f407c8a8b::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit118984772f6b448937a6130f407c8a8b::$classMap;
 
         }, null, ClassLoader::class);
     }
