@@ -1,11 +1,11 @@
 <?php
 /**
- * Plugin Name: Hostinger Easy Onboarding
+ * Plugin Name: Hostinger Hub
  * Plugin URI: https://hostinger.com
- * Description: Hostinger Easy Onboarding WordPress plugin.
- * Version: 2.1.22
+ * Description: Hostinger Hub WordPress plugin. Formerly known as Hostinger Easy Onboarding.
+ * Version: 3.0.11
  * Requires at least: 5.5
- * Tested up to: 6.9
+ * Tested up to: 7.2
  * Requires PHP: 8.1
  * Author: Hostinger
  * License: GPL v3
@@ -20,7 +20,7 @@
 defined( 'ABSPATH' ) || exit;
 
 if ( ! defined( 'HOSTINGER_EASY_ONBOARDING_VERSION' ) ) {
-    define( 'HOSTINGER_EASY_ONBOARDING_VERSION', '2.1.22' );
+    define( 'HOSTINGER_EASY_ONBOARDING_VERSION', '3.0.11' );
 }
 
 if ( ! defined( 'HOSTINGER_EASY_ONBOARDING_ABSPATH' ) ) {
@@ -66,7 +66,7 @@ if ( ! defined( 'HOSTINGER_EASY_ONBOARDING_REST_API_BASE' ) ) {
 }
 
 if ( ! defined( 'HOSTINGER_EASY_ONBOARDING_MINIMUM_PHP_VERSION' ) ) {
-    define( 'HOSTINGER_EASY_ONBOARDING_MINIMUM_PHP_VERSION', '8.0' );
+    define( 'HOSTINGER_EASY_ONBOARDING_MINIMUM_PHP_VERSION', '8.1' );
 }
 
 if ( ! version_compare( phpversion(), HOSTINGER_EASY_ONBOARDING_MINIMUM_PHP_VERSION, '>=' ) ) {
@@ -78,7 +78,7 @@ if ( ! version_compare( phpversion(), HOSTINGER_EASY_ONBOARDING_MINIMUM_PHP_VERS
         <div class="notice notice-error is-dismissible hts-theme-settings">
             <p>
                 <?php /* translators: %s php version */ ?>
-                <strong><?php echo __( 'Attention:', 'hostinger-easy-onboarding' ); ?></strong> <?php echo sprintf( __( 'The Hostinger Easy Onboarding plugin requires minimum PHP version of <b>%s</b>. ', 'hostinger-easy-onboarding' ), HOSTINGER_EASY_ONBOARDING_MINIMUM_PHP_VERSION ); ?>
+                <strong><?php echo __( 'Attention:', 'hostinger-easy-onboarding' ); ?></strong> <?php echo sprintf( __( 'The Hostinger Hub plugin requires minimum PHP version of <b>%s</b>. ', 'hostinger-easy-onboarding' ), HOSTINGER_EASY_ONBOARDING_MINIMUM_PHP_VERSION ); ?>
             </p>
             <p>
                 <?php /* translators: %s php version */ ?>

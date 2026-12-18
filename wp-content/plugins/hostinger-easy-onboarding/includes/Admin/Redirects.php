@@ -2,6 +2,7 @@
 
 namespace Hostinger\EasyOnboarding\Admin;
 
+use Hostinger\EasyOnboarding\Helper as EasyOnboardingHelper;
 use Hostinger\EasyOnboarding\Settings;
 use Hostinger\WpHelper\Utils as Helper;
 use Hostinger\WpHelper\Requests\Client;
@@ -14,9 +15,12 @@ defined( 'ABSPATH' ) || exit;
 class Redirects {
 
     private string $platform;
-    public const PLATFORM_HPANEL  = 'hpanel';
-    public const BUILDER_TYPE     = 'prebuilt';
-    public const HOMEPAGE_DISPLAY = 'page';
+    public const PLATFORM_HPANEL           = 'hpanel';
+    public const PLATFORM_ONBOARDING_STEPS = 'onboarding-steps';
+    public const PLATFORM_EASY_ONBOARDING  = 'wordpress_easy_onboarding';
+    public const BUILDER_TYPE              = 'prebuilt';
+    public const HOMEPAGE_DISPLAY          = 'page';
+    public const ONBOARDING_ADMIN_URI      = 'admin.php?page=hostinger-get-onboarding';
 
     public function __construct() {
         if ( ! Settings::get_setting( 'first_login_at' ) ) {
@@ -28,27 +32,20 @@ class Redirects {
 
             if ( $this->platform === self::PLATFORM_HPANEL ) {
                 $this->login_redirect();
+            } elseif ( in_array( $this->platform, array( self::PLATFORM_ONBOARDING_STEPS, self::PLATFORM_EASY_ONBOARDING ), true ) ) {
+                $this->onboarding_steps_redirect();
             }
         }
     }
 
-    private function is_new_website(): bool {
-        $first_admin = get_users(
-            array(
-                'role'    => 'administrator',
-                'orderby' => 'ID',
-                'order'   => 'ASC',
-                'number'  => 1,
-            )
+    private function onboarding_steps_redirect(): void {
+        add_action(
+            'init',
+            function () {
+                wp_safe_redirect( admin_url( self::ONBOARDING_ADMIN_URI ) );
+                exit;
+            }
         );
-
-        if ( empty( $first_admin ) ) {
-            return true;
-        }
-
-        $registered_time = strtotime( $first_admin[0]->user_registered );
-
-        return ( time() - $registered_time ) <= DAY_IN_SECONDS;
     }
 
     private function login_redirect(): void {
@@ -67,8 +64,7 @@ class Redirects {
                 }
 
                 // Onboarding redirect.
-                $hostinger_onboarding_completed = get_option( 'hostinger_onboarding_completed', false );
-                if ( $hostinger_onboarding_completed === false && $this->is_new_website() ) {
+                if ( ( new EasyOnboardingHelper() )->is_full_screen_onboarding_pending() ) {
                     $redirect_url = admin_url( 'admin.php?page=hostinger&action=onboarding' );
                 }
 

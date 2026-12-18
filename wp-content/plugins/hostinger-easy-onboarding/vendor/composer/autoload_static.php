@@ -4,10 +4,10 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitdbf9d9084b9657b1dd3c14afab51966b
+class ComposerStaticInit93d306f6d95995efba44d7d3d0cdf32c
 {
     public static $files = array (
-        'f6d4f6bcee7247df6b777884c3e22f98' => __DIR__ . '/..' . '/yahnis-elsts/plugin-update-checker/load-v5p6.php',
+        'bc0af1337b39f0d750e835f5263eb646' => __DIR__ . '/..' . '/yahnis-elsts/plugin-update-checker/load-v5p7.php',
     );
 
     public static $prefixLengthsPsr4 = array (
@@ -67,10 +67,14 @@ class ComposerStaticInitdbf9d9084b9657b1dd3c14afab51966b
         'Hostinger\\Amplitude\\ActionDispatcher' => __DIR__ . '/..' . '/hostinger/hostinger-wp-amplitude/src/ActionDispatcher.php',
         'Hostinger\\Amplitude\\AmplitudeLoader' => __DIR__ . '/..' . '/hostinger/hostinger-wp-amplitude/src/AmplitudeLoader.php',
         'Hostinger\\Amplitude\\AmplitudeManager' => __DIR__ . '/..' . '/hostinger/hostinger-wp-amplitude/src/AmplitudeManager.php',
+        'Hostinger\\Amplitude\\DomainResolver' => __DIR__ . '/..' . '/hostinger/hostinger-wp-amplitude/src/DomainResolver.php',
+        'Hostinger\\Amplitude\\ExperimentsManager' => __DIR__ . '/..' . '/hostinger/hostinger-wp-amplitude/src/ExperimentsManager.php',
         'Hostinger\\Amplitude\\Rest' => __DIR__ . '/..' . '/hostinger/hostinger-wp-amplitude/src/Rest.php',
+        'Hostinger\\Amplitude\\SoftwareIdResolver' => __DIR__ . '/..' . '/hostinger/hostinger-wp-amplitude/src/SoftwareIdResolver.php',
         'Hostinger\\EasyOnboarding\\Activator' => __DIR__ . '/../..' . '/includes/Activator.php',
         'Hostinger\\EasyOnboarding\\Admin\\Actions' => __DIR__ . '/../..' . '/includes/Admin/Actions.php',
         'Hostinger\\EasyOnboarding\\Admin\\Assets' => __DIR__ . '/../..' . '/includes/Admin/Assets.php',
+        'Hostinger\\EasyOnboarding\\Admin\\Elementor\\Assets' => __DIR__ . '/../..' . '/includes/Admin/Elementor/Assets.php',
         'Hostinger\\EasyOnboarding\\Admin\\Hooks' => __DIR__ . '/../..' . '/includes/Admin/Hooks.php',
         'Hostinger\\EasyOnboarding\\Admin\\Menu' => __DIR__ . '/../..' . '/includes/Admin/Menu.php',
         'Hostinger\\EasyOnboarding\\Admin\\Onboarding\\AutocompleteSteps' => __DIR__ . '/../..' . '/includes/Admin/Onboarding/AutocompleteSteps.php',
@@ -118,6 +122,7 @@ class ComposerStaticInitdbf9d9084b9657b1dd3c14afab51966b
         'Hostinger\\Surveys\\Assets' => __DIR__ . '/..' . '/hostinger/hostinger-wp-surveys/src/Assets.php',
         'Hostinger\\Surveys\\Loader' => __DIR__ . '/..' . '/hostinger/hostinger-wp-surveys/src/Loader.php',
         'Hostinger\\Surveys\\Rest' => __DIR__ . '/..' . '/hostinger/hostinger-wp-surveys/src/Rest.php',
+        'Hostinger\\Surveys\\SoftwareIdResolver' => __DIR__ . '/..' . '/hostinger/hostinger-wp-surveys/src/SoftwareIdResolver.php',
         'Hostinger\\Surveys\\SurveyLoader' => __DIR__ . '/..' . '/hostinger/hostinger-wp-surveys/src/SurveyLoader.php',
         'Hostinger\\Surveys\\SurveyManager' => __DIR__ . '/..' . '/hostinger/hostinger-wp-surveys/src/SurveyManager.php',
         'Hostinger\\WpHelper\\Config' => __DIR__ . '/..' . '/hostinger/hostinger-wp-helper/src/Config.php',
@@ -132,9 +137,9 @@ class ComposerStaticInitdbf9d9084b9657b1dd3c14afab51966b
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitdbf9d9084b9657b1dd3c14afab51966b::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitdbf9d9084b9657b1dd3c14afab51966b::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitdbf9d9084b9657b1dd3c14afab51966b::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit93d306f6d95995efba44d7d3d0cdf32c::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit93d306f6d95995efba44d7d3d0cdf32c::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit93d306f6d95995efba44d7d3d0cdf32c::$classMap;
 
         }, null, ClassLoader::class);
     }

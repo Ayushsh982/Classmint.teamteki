@@ -42,6 +42,12 @@ class Hooks {
         'admin.php?page=googlesitekit-dashboard',
     );
 
+    public const SETUP_FLOW_PAGES = array(
+        'admin.php?page=googlesitekit-splash'       => Admin_Actions::GOOGLE_KIT,
+        'admin.php?page=googlesitekit-dashboard'    => Admin_Actions::GOOGLE_KIT,
+        'admin.php?page=hostinger-amazon-affiliate' => Admin_Actions::AMAZON_AFFILIATE,
+    );
+
     public const COMPLETED_REMINDER_OPTION_NAME = 'hostinger_setup_completed';
 
     public const WOOPAYMENTS_REMINDER_OPTION_NAME = 'hostinger_woopayments_completed';
@@ -123,6 +129,8 @@ class Hooks {
         }
 
         add_action( 'admin_init', array( $this, 'skip_cartflow_onboarding' ), 0 );
+
+        add_filter( 'wpforms_setup_wizard_setup_wizard_is_disabled', '__return_true', PHP_INT_MAX );
     }
 
     public function init_onboarding() {
@@ -464,17 +472,9 @@ class Hooks {
     }
 
     private function is_completed_reminder_page(): bool {
-        if ( ! isset( $_SERVER['REQUEST_URI'] ) ) {
-            return false;
-        }
+        $current_uri = $this->get_admin_request_uri();
 
-        $current_uri = sanitize_text_field( $_SERVER['REQUEST_URI'] );
-
-        if ( defined( 'DOING_AJAX' ) && \DOING_AJAX ) {
-            return false;
-        }
-
-        if ( isset( $current_uri ) && strpos( $current_uri, '/wp-json/' ) !== false ) {
+        if ( $current_uri === '' ) {
             return false;
         }
 
@@ -485,6 +485,50 @@ class Hooks {
         }
 
         return false;
+    }
+
+    private function is_return_to_hub_visible(): bool {
+        $step_id = $this->get_setup_flow_step();
+
+        if ( $step_id === '' || $this->helper->is_website_onboarding_completed() ) {
+            return false;
+        }
+
+        return ! $this->onboarding->is_completed( Onboarding::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, $step_id );
+    }
+
+    private function get_setup_flow_step(): string {
+        $current_uri = $this->get_admin_request_uri();
+
+        if ( $current_uri === '' ) {
+            return '';
+        }
+
+        foreach ( self::SETUP_FLOW_PAGES as $page => $step_id ) {
+            if ( strpos( $current_uri, $page ) !== false ) {
+                return $step_id;
+            }
+        }
+
+        return '';
+    }
+
+    private function get_admin_request_uri(): string {
+        if ( ! isset( $_SERVER['REQUEST_URI'] ) ) {
+            return '';
+        }
+
+        if ( defined( 'DOING_AJAX' ) && \DOING_AJAX ) {
+            return '';
+        }
+
+        $current_uri = sanitize_text_field( $_SERVER['REQUEST_URI'] );
+
+        if ( strpos( $current_uri, '/wp-json/' ) !== false ) {
+            return '';
+        }
+
+        return $current_uri;
     }
 
     private function is_woocommerce_admin_page(): bool {
@@ -526,6 +570,13 @@ class Hooks {
         $button_class = '';
         $button_text  = __( 'Continue setup', 'hostinger-easy-onboarding' );
 
+        $is_return_to_hub_visible = $this->is_return_to_hub_visible();
+
+        if ( $is_return_to_hub_visible ) {
+            $text        = __( 'Continue setting up your site in Hostinger Hub', 'hostinger-easy-onboarding' );
+            $button_text = __( 'Back to Hub', 'hostinger-easy-onboarding' );
+        }
+
         if ( $this->is_onboarding_complete_reminder_visible() ) {
             $text         = __( 'Congrats, you’re ready to show off your site!', 'hostinger-easy-onboarding' );
             $button_url   = admin_url( 'admin.php?page=hostinger-get-onboarding' );
@@ -540,7 +591,7 @@ class Hooks {
             $button_text  = __( 'Continue setup', 'hostinger-easy-onboarding' );
         }
 
-        if ( $this->is_onboarding_reminder_visible() || $this->is_onboarding_complete_reminder_visible() || $this->is_woopayments_reminder_visible() ) {
+        if ( $is_return_to_hub_visible || $this->is_onboarding_reminder_visible() || $this->is_onboarding_complete_reminder_visible() || $this->is_woopayments_reminder_visible() ) {
             ?>
             <div class="hostinger-onboarding-reminder">
                 <div class="hostinger-onboarding-reminder__wrap">
@@ -553,17 +604,11 @@ class Hooks {
                         </svg>
                     </div>
                     <div class="hostinger-onboarding-reminder__text">
-                        <?php echo $text; ?>
+                        <?php echo esc_html( $text ); ?>
                     </div>
-                    <div class="hostinger-onboarding-reminder__cta <?php echo $button_class; ?>">
-                        <a href="
-                        <?php
-                        echo $button_url;
-                        ?>
-                        ">
-                            <?php
-                            echo $button_text;
-                            ?>
+                    <div class="hostinger-onboarding-reminder__cta <?php echo esc_attr( $button_class ); ?>">
+                        <a href="<?php echo esc_url( $button_url ); ?>">
+                            <?php echo esc_html( $button_text ); ?>
                         </a>
                     </div>
                 </div>
@@ -581,7 +626,7 @@ class Hooks {
     }
 
     public function add_onboarding_notice_class( $classes ) {
-        if ( $this->is_onboarding_reminder_visible() || $this->is_onboarding_complete_reminder_visible() ) {
+        if ( $this->is_return_to_hub_visible() || $this->is_onboarding_reminder_visible() || $this->is_onboarding_complete_reminder_visible() ) {
             $classes .= ' hostinger-onboarding-reminder-visible';
         }
 

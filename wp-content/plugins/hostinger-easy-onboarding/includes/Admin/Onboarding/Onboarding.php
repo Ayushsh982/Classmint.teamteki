@@ -13,11 +13,13 @@ use Hostinger\EasyOnboarding\Helper;
 defined( 'ABSPATH' ) || exit;
 
 class Onboarding {
-    private const HOSTINGER_ADD_DOMAIN_URL                          = 'https://hpanel.hostinger.com/add-domain/';
-    private const HOSTINGER_WEBSITES_URL                            = 'https://hpanel.hostinger.com/websites';
+    private const HOSTINGER_ADD_DOMAIN_PATH                         = '/add-domain/%s/select';
+    private const HOSTINGER_EMAIL_UPSELL_PATH                       = '/emails/%s/choose-your-experience?location=%s';
+    private const HOSTINGER_EMAIL_UPSELL_LOCATION                   = 'wordpress_easy_onboarding';
     public const HOSTINGER_EASY_ONBOARDING_STEPS_OPTION_NAME        = 'hostinger_easy_onboarding_steps';
     public const HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID = 'website_setup';
     public const HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID   = 'online_store_setup';
+    public const STEP_STATUS_SKIPPED                                = 'skipped';
     /**
      * @var Helper
      */
@@ -52,10 +54,11 @@ class Onboarding {
     /**
      * @param string $step_category_id
      * @param string $step_id
+     * @param bool   $is_skipped
      *
      * @return bool
      */
-    public function complete_step( string $step_category_id, string $step_id ): bool {
+    public function complete_step( string $step_category_id, string $step_id, bool $is_skipped = false ): bool {
         if ( ! $this->validate_step( $step_category_id, $step_id ) ) {
             return false;
         }
@@ -66,7 +69,7 @@ class Onboarding {
             $onboarding_steps[ $step_category_id ] = array();
         }
 
-        $onboarding_steps[ $step_category_id ][ $step_id ] = true;
+        $onboarding_steps[ $step_category_id ][ $step_id ] = $is_skipped ? self::STEP_STATUS_SKIPPED : true;
 
         $this->maybe_send_store_events( $onboarding_steps );
 
@@ -85,39 +88,17 @@ class Onboarding {
      * @return bool
      */
     public function validate_step( string $step_category_id, string $step_id ): bool {
-        if ( $step_category_id === self::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID
-            && in_array( $step_id, Actions::STORE_ACTIONS_LIST, true )
-        ) {
-            return true;
+        if ( $step_category_id === self::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID ) {
+            return in_array( $step_id, Actions::STORE_ACTIONS_LIST, true );
         }
 
-        $step_categories = $this->get_step_categories();
-
-        if ( empty( $step_categories ) ) {
-            return false;
+        if ( $step_category_id === self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID && $step_id === Actions::AI_STEP ) {
+            return self::is_builder_type_whitelisted();
         }
 
-        // Try to match step category id.
-        $found = false;
-        foreach ( $step_categories as $step_category ) {
-            if ( $step_category['id'] === $step_category_id ) {
-                if ( ! empty( $step_category['steps'] ) ) {
-                    foreach ( $step_category['steps'] as $step ) {
-                        if ( $step['id'] === $step_id ) {
-                            $found = true;
-                            break;
-                        }
-                    }
-                }
-                break;
-            }
-        }
+        $category_actions = Actions::get_category_action_lists()[ $step_category_id ] ?? array();
 
-        if ( empty( $found ) ) {
-            return false;
-        }
-
-        return true;
+        return in_array( $step_id, $category_actions, true );
     }
 
     /**
@@ -136,6 +117,32 @@ class Onboarding {
         return (bool) $onboarding_steps[ $step_category_id ][ $step_id ];
     }
 
+    /**
+     * @param string $step_category_id
+     * @param string $step_id
+     *
+     * @return bool
+     */
+    public function is_skipped( string $step_category_id, string $step_id ): bool {
+        $onboarding_steps = $this->get_saved_steps();
+
+        if ( empty( $onboarding_steps[ $step_category_id ][ $step_id ] ) ) {
+            return false;
+        }
+
+        return $onboarding_steps[ $step_category_id ][ $step_id ] === self::STEP_STATUS_SKIPPED;
+    }
+
+    /**
+     * @param string $step_category_id
+     * @param string $step_id
+     *
+     * @return bool
+     */
+    public function is_completed_successfully( string $step_category_id, string $step_id ): bool {
+        return $this->is_completed( $step_category_id, $step_id ) && ! $this->is_skipped( $step_category_id, $step_id );
+    }
+
     public function maybe_send_store_events( array $steps ): void {
         if ( $this->is_store_ready( $steps ) ) {
             $this->send_event( AmplitudeActions::WOO_READY_TO_SELL, true );
@@ -151,10 +158,7 @@ class Onboarding {
 
         $step = new Step( Actions::AI_STEP );
 
-        $builder_type           = get_option( 'hostinger_builder_type' );
-        $builder_type_whitelist = array( 'ai', 'theme', 'blank', 'prebuilt' );
-
-        if ( ! in_array( $builder_type, $builder_type_whitelist, true ) ) {
+        if ( ! self::is_builder_type_whitelisted() ) {
             return $step;
         }
 
@@ -163,9 +167,10 @@ class Onboarding {
         $is_ai_theme_active    = ( get_stylesheet() === 'hostinger-ai-theme' );
         $is_ai_theme_ready     = $is_ai_theme_installed && $is_ai_theme_active;
         $is_completed          = $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::AI_STEP );
+        $is_skipped            = $this->is_skipped( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::AI_STEP );
         $is_ai_generated       = ! empty( get_option( 'hostinger_ai_created_pages' ) );
 
-        if ( $is_ai_generated && ! $is_completed ) {
+        if ( $is_ai_generated && ! $this->is_completed_successfully( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::AI_STEP ) ) {
             $onboarding_steps = $this->get_saved_steps();
             if ( empty( $onboarding_steps[ self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID ] ) ) {
                 $onboarding_steps[ self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID ] = array();
@@ -173,19 +178,20 @@ class Onboarding {
             $onboarding_steps[ self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID ][ Actions::AI_STEP ] = true;
             update_option( self::HOSTINGER_EASY_ONBOARDING_STEPS_OPTION_NAME, $onboarding_steps, false );
             $is_completed = true;
+            $is_skipped   = false;
         }
 
         $step->set_image_url( HOSTINGER_EASY_ONBOARDING_ASSETS_URL . '/images/steps/ai_step.svg' );
         $step->set_title( __( 'Create site with AI', 'hostinger-easy-onboarding' ) );
         $step->set_description( __( 'Use AI to build your website in minutes — just answer a few questions and we\'ll generate a site tailored to your needs.', 'hostinger-easy-onboarding' ) );
 
-        if ( $is_completed && $is_ai_theme_ready ) {
+        if ( $is_completed && ! $is_skipped && $is_ai_theme_ready ) {
             $primary_button = new Button();
             $primary_button->set_title( __( 'Create again', 'hostinger-easy-onboarding' ) );
             $primary_button->set_url( admin_url( 'admin.php?page=hostinger-ai-website-creation&redirect=hostinger-easy-onboarding' ) );
             $primary_button->set_is_completable( false );
             $step->set_primary_button( $primary_button );
-        } elseif ( $is_completed ) {
+        } elseif ( $is_completed && ! $is_skipped ) {
             $primary_button = new Button();
             $primary_button->set_title( __( 'Create new site with AI', 'hostinger-easy-onboarding' ) );
             $primary_button->set_modal_name( 'CreateWebsiteWithAiBuilderModal' );
@@ -195,28 +201,21 @@ class Onboarding {
             $primary_button->set_title( __( 'Create new site with AI', 'hostinger-easy-onboarding' ) );
             $primary_button->set_modal_name( 'CreateWebsiteWithAiBuilderModal' );
 
-            $secondary_button = new Button();
-            $secondary_button->set_title( __( 'Not needed', 'hostinger-easy-onboarding' ) );
-            $secondary_button->set_is_skippable( true );
-
             $step->set_primary_button( $primary_button );
-            $step->set_secondary_button( $secondary_button );
+
+            if ( ! $is_completed ) {
+                $secondary_button = new Button();
+                $secondary_button->set_title( __( 'Not needed', 'hostinger-easy-onboarding' ) );
+                $secondary_button->set_is_skippable( true );
+                $step->set_secondary_button( $secondary_button );
+            }
         }
 
         return $step;
     }
 
     public static function is_first_step_active(): bool {
-        $builder_type = get_option( 'hostinger_builder_type' );
-
-        $builder_type_whitelist = array(
-            'ai',
-            'theme',
-            'blank',
-            'prebuilt',
-        );
-
-        if ( ! in_array( $builder_type, $builder_type_whitelist, true ) ) {
+        if ( ! self::is_builder_type_whitelisted() ) {
             return false;
         }
 
@@ -229,16 +228,15 @@ class Onboarding {
         return true;
     }
 
-    public function is_onboarding_completed_without_reach(): bool {
-        $actions = Actions::get_action_list_without_reach();
+    private static function is_builder_type_whitelisted(): bool {
+        $builder_type_whitelist = array(
+            'ai',
+            'theme',
+            'blank',
+            'prebuilt',
+        );
 
-        foreach ( $actions as $action_id => $action ) {
-            if ( ! $this->is_completed( Onboarding::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, $action ) ) {
-                return false;
-            }
-        }
-
-        return true;
+        return in_array( get_option( 'hostinger_builder_type' ), $builder_type_whitelist, true );
     }
 
     /**
@@ -258,8 +256,6 @@ class Onboarding {
             $website_step_category->add_step( $first_step );
         }
 
-        $website_step_category->add_step( $this->get_plugins_step() );
-
         if ( is_plugin_active( 'hostinger-affiliate-plugin/hostinger-affiliate-plugin.php' ) ) {
             $website_step_category->add_step( $this->get_amazon_affiliate_step() );
         }
@@ -269,8 +265,11 @@ class Onboarding {
             $website_step_category->add_step( $this->get_started_with_store() );
         }
 
-        // Connect domain.
         $website_step_category->add_step( $this->get_add_domain_step() );
+
+        $website_step_category->add_step( $this->get_claim_email_step() );
+
+        $website_step_category->add_step( $this->get_plugins_step() );
 
         $website_step_category->add_step( $this->get_google_kit_step() );
 
@@ -278,11 +277,8 @@ class Onboarding {
             $website_step_category->add_step( $this->get_enable_ai_discovery_step() );
         }
 
-        if ( $this->is_reach_eliglible() ) {
-            $website_step_category->add_step( $this->get_reach_step() );
-        }
+        $website_step_category->add_step( $this->get_reach_step() );
 
-        // Add category.
         $this->step_categories[] = $website_step_category;
 
         if ( is_plugin_active( 'woocommerce/woocommerce.php' ) ) {
@@ -291,17 +287,13 @@ class Onboarding {
                 __( 'Online store setup', 'hostinger-easy-onboarding' )
             );
 
-            // Setup online store.
             $store_step_category->add_step( $this->get_setup_online_store() );
 
-            // Add product.
             $store_step_category->add_step( $this->get_add_product_step() );
 
-            // Add payment method.
             $store_step_category->add_step( $this->get_payment_method_step() );
 
             if ( ! $this->helper->is_selling_digital_products() ) {
-                // Add shipping method.
                 $store_step_category->add_step( $this->get_shipping_method_step() );
             }
 
@@ -352,6 +344,7 @@ class Onboarding {
 
     private function is_store_ready( array $steps ): bool {
         $store_steps = $steps[ Onboarding::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID ] ?? array();
+
         return ! empty( $store_steps[ Actions::ADD_PAYMENT ] ) && ! empty( $store_steps[ Actions::ADD_PRODUCT ] );
     }
 
@@ -367,11 +360,12 @@ class Onboarding {
         $primary_button = new Button( __( 'Install plugins', 'hostinger-easy-onboarding' ) );
         $primary_button->set_modal_name( 'InstallPluginsModal' );
 
-        $secondary_button = new Button( __( 'Not needed', 'hostinger-easy-onboarding' ) );
-        $secondary_button->set_is_skippable( true );
+        $step->set_primary_button( $primary_button );
 
         if ( ! $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::PLUGINS ) ) {
-            $step->set_primary_button( $primary_button );
+            $secondary_button = new Button( __( 'Not needed', 'hostinger-easy-onboarding' ) );
+            $secondary_button->set_is_skippable( true );
+
             $step->set_secondary_button( $secondary_button );
         }
 
@@ -391,12 +385,16 @@ class Onboarding {
 
         $primary_button->set_url( admin_url( 'admin.php?page=hostinger-reach' ) );
 
-        $secondary_button = new Button( __( 'Not needed', 'hostinger-easy-onboarding' ) );
+        $is_completed = $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::REACH );
+        $is_skipped   = $this->is_skipped( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::REACH );
 
-        $secondary_button->set_is_skippable( true );
-
-        if ( ! $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::REACH ) ) {
+        if ( ! $is_completed || $is_skipped ) {
             $step->set_primary_button( $primary_button );
+        }
+
+        if ( ! $is_completed ) {
+            $secondary_button = new Button( __( 'Not needed', 'hostinger-easy-onboarding' ) );
+            $secondary_button->set_is_skippable( true );
             $step->set_secondary_button( $secondary_button );
         }
 
@@ -435,10 +433,18 @@ class Onboarding {
 
         $query_parameters = array(
             'websiteType' => 'wordpress',
-            'redirectUrl' => self::HOSTINGER_WEBSITES_URL,
+            'redirectUrl' => $this->helper->get_hpanel_url( Helper::HPANEL_WEBSITES_PATH ),
         );
 
-        $button->set_url( self::HOSTINGER_ADD_DOMAIN_URL . $site_url . '/select?' . http_build_query( $query_parameters ) );
+        $ai_domain_query = $this->helper->get_ai_domain_query();
+
+        if ( $ai_domain_query !== '' ) {
+            $query_parameters['description'] = $ai_domain_query;
+        }
+
+        $add_domain_url = $this->helper->get_hpanel_url( sprintf( self::HOSTINGER_ADD_DOMAIN_PATH, $site_url ) );
+
+        $button->set_url( $add_domain_url . '?' . http_build_query( $query_parameters ) );
 
         if ( ! $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::DOMAIN_IS_CONNECTED ) ) {
             $step->set_primary_button( $button );
@@ -459,15 +465,11 @@ class Onboarding {
 
             $button = new Button( __( 'Start promoting', 'hostinger-easy-onboarding' ) );
         } else {
-            $step->set_title( __( 'Connect your Amazon account to the site', 'hostinger-easy-onboarding' ) );
+            $step->set_title( __( 'Connect your affiliate account', 'hostinger-easy-onboarding' ) );
 
-            if ( $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::AMAZON_AFFILIATE ) ) {
-                $step->set_title( __( 'Connected your Amazon account', 'hostinger-easy-onboarding' ) );
-            }
+            $step->set_description( __( 'Link your Amazon or Mercado Livre affiliate account in just a few clicks, start promoting products, and earn rewards.', 'hostinger-easy-onboarding' ) );
 
-            $step->set_description( __( 'Link your Amazon Associates account to your website, start promoting products, and earn rewards. No API key required.', 'hostinger-easy-onboarding' ) );
-
-            $button = new Button( __( 'Connect Amazon to site', 'hostinger-easy-onboarding' ) );
+            $button = new Button( __( 'Connect affiliate account', 'hostinger-easy-onboarding' ) );
         }
 
         $button->set_url( admin_url( 'admin.php?page=hostinger-amazon-affiliate' ) );
@@ -515,11 +517,16 @@ class Onboarding {
         $primary_button = new Button( __( 'Turn on', 'hostinger-easy-onboarding' ) );
         $primary_button->set_url( admin_url( 'admin.php?page=hostinger-get-onboarding' ) );
 
-        $secondary_button = new Button( __( 'Not needed', 'hostinger-easy-onboarding' ) );
-        $secondary_button->set_is_skippable( true );
+        $is_completed = $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::ENABLE_AI_DISCOVERY );
+        $is_skipped   = $this->is_skipped( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::ENABLE_AI_DISCOVERY );
 
-        if ( ! $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::ENABLE_AI_DISCOVERY ) ) {
+        if ( ! $is_completed || $is_skipped ) {
             $step->set_primary_button( $primary_button );
+        }
+
+        if ( ! $is_completed ) {
+            $secondary_button = new Button( __( 'Not needed', 'hostinger-easy-onboarding' ) );
+            $secondary_button->set_is_skippable( true );
             $step->set_secondary_button( $secondary_button );
         }
 
@@ -563,12 +570,16 @@ class Onboarding {
 
         $primary_button->set_url( admin_url( 'post-new.php?post_type=product' ) );
 
-        $secondary_button = new Button( __( 'Not now', 'hostinger-easy-onboarding' ) );
+        $is_completed = $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID, Actions::ADD_PRODUCT );
+        $is_skipped   = $this->is_skipped( self::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID, Actions::ADD_PRODUCT );
 
-        $secondary_button->set_is_skippable( true );
-
-        if ( ! $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID, Actions::ADD_PRODUCT ) ) {
+        if ( ! $is_completed || $is_skipped ) {
             $step->set_primary_button( $primary_button );
+        }
+
+        if ( ! $is_completed ) {
+            $secondary_button = new Button( __( 'Not now', 'hostinger-easy-onboarding' ) );
+            $secondary_button->set_is_skippable( true );
             $step->set_secondary_button( $secondary_button );
         }
 
@@ -587,8 +598,6 @@ class Onboarding {
         $primary_button = new Button( __( 'Set up payment method', 'hostinger-easy-onboarding' ) );
 
         $primary_button->set_modal_name( 'SetupPaymentMethodModal' );
-
-        $primary_button->set_url( admin_url( 'admin.php?page=hostinger-get-onboarding&subPage=hostinger-store-add-payment-method' ) );
 
         if ( ! $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID, Actions::ADD_PAYMENT ) ) {
             $step->set_primary_button( $primary_button );
@@ -610,14 +619,65 @@ class Onboarding {
 
         $primary_button->set_modal_name( 'SetupShippingMethodModal' );
 
-        $primary_button->set_url( admin_url( 'admin.php?page=hostinger-get-onboarding&subPage=hostinger-store-add-shipping-method' ) );
+        $is_completed = $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID, Actions::ADD_SHIPPING );
+        $is_skipped   = $this->is_skipped( self::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID, Actions::ADD_SHIPPING );
 
-        $secondary_button = new Button( __( 'Not needed', 'hostinger-easy-onboarding' ) );
-
-        $secondary_button->set_is_skippable( true );
-
-        if ( ! $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID, Actions::ADD_SHIPPING ) ) {
+        if ( ! $is_completed || $is_skipped ) {
             $step->set_primary_button( $primary_button );
+        }
+
+        if ( ! $is_completed ) {
+            $secondary_button = new Button( __( 'Not needed', 'hostinger-easy-onboarding' ) );
+            $secondary_button->set_is_skippable( true );
+            $step->set_secondary_button( $secondary_button );
+        }
+
+        return $step;
+    }
+
+    private function get_claim_email_step(): Step {
+        $step = new Step( Actions::CLAIM_EMAIL );
+
+        $step->set_image_url( HOSTINGER_EASY_ONBOARDING_ASSETS_URL . '/images/steps/claim_email.svg' );
+
+        $step->set_title( __( 'Claim a free business email', 'hostinger-easy-onboarding' ) );
+
+        $step->set_description( __( 'Set up professional email to build trust with your customers.', 'hostinger-easy-onboarding' ) );
+
+        if ( $this->is_completed_successfully( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::CLAIM_EMAIL ) ) {
+            return $step;
+        }
+
+        $domain = preg_replace( '#^https?://#', '', (string) get_option( 'siteurl' ) );
+
+        $upsell_email_url = $this->helper->get_hpanel_url(
+            sprintf(
+                self::HOSTINGER_EMAIL_UPSELL_PATH,
+                rawurlencode( (string) $domain ),
+                self::HOSTINGER_EMAIL_UPSELL_LOCATION
+            )
+        );
+
+        $primary_button = new Button( __( 'Claim now', 'hostinger-easy-onboarding' ) );
+        $primary_button->set_url( '#' );
+        $primary_button->set_encoded_url( base64_encode( $upsell_email_url ) );
+
+        if ( $this->helper->is_free_subdomain() || strpos( $domain, 'hostingersite.com' ) !== false ) {
+            $step->set_error_message( __( 'Connect your domain first', 'hostinger-easy-onboarding' ) );
+            $primary_button->set_title( '' );
+            $primary_button->set_encoded_url( '' );
+        }
+
+        $step->set_primary_button( $primary_button );
+
+        if ( ! $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::CLAIM_EMAIL ) ) {
+            $secondary_button = new Button( __( 'Not needed', 'hostinger-easy-onboarding' ) );
+            $secondary_button->set_is_skippable( true );
+
+            if ( $this->helper->is_free_subdomain() || strpos( $domain, 'hostingersite.com' ) !== false ) {
+                $secondary_button->set_title( '' );
+            }
+
             $step->set_secondary_button( $secondary_button );
         }
 
@@ -633,41 +693,39 @@ class Onboarding {
 
         $step->set_description( __( 'Make sure that your website shows up when visitors are looking for your business on Google.', 'hostinger-easy-onboarding' ) );
 
+        $is_completed = $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::GOOGLE_KIT );
+        $is_skipped   = $this->is_skipped( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::GOOGLE_KIT );
+
         $primary_button = new Button( __( 'Set up Google Site Kit', 'hostinger-easy-onboarding' ) );
 
         $primary_button->set_url( admin_url( 'admin.php?page=googlesitekit-splash' ) );
 
-        if ( $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::GOOGLE_KIT ) ) {
+        if ( $is_skipped ) {
+            $primary_button->set_title( __( 'Set up', 'hostinger-easy-onboarding' ) );
+        } elseif ( $is_completed ) {
             $primary_button->set_title( __( 'Manage', 'hostinger-easy-onboarding' ) );
-        } else {
-            $primary_button->set_modal_name( 'SkipGoogleSiteKitModal' );
         }
 
         $secondary_button = new Button( __( 'Not needed', 'hostinger-easy-onboarding' ) );
 
         $secondary_button->set_is_skippable( true );
 
+        $secondary_button->set_modal_name( 'SkipGoogleSiteKitModal' );
+
         if ( ! $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::DOMAIN_IS_CONNECTED ) ) {
             $step->set_error_message( __( 'Connect your domain first', 'hostinger-easy-onboarding' ) );
             $primary_button->set_title( '' );
             $secondary_button->set_title( '' );
-
-            $step->set_secondary_button( $secondary_button );
         }
 
-        if ( ! $this->is_completed( self::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID, Actions::GOOGLE_KIT ) ) {
+        if ( ! $is_completed || $is_skipped ) {
             $step->set_primary_button( $primary_button );
         }
 
-        return $step;
-    }
-
-    private function is_reach_eliglible(): bool {
-        $onboarding_steps_was_completed = get_option( 'hostinger_onboarding_steps_was_completed', null );
-        if ( $onboarding_steps_was_completed ) {
-            return false;
+        if ( ! $is_completed ) {
+            $step->set_secondary_button( $secondary_button );
         }
 
-        return true;
+        return $step;
     }
 }

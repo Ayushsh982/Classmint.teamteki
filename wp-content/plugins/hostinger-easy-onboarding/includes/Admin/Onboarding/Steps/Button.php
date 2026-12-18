@@ -22,9 +22,9 @@ class Button {
 
     private string $modal_name = '';
 
-    private bool $is_astra_needed = false;
-
     private bool $is_completable = true;
+
+    private string $encoded_url = '';
 
     public function __construct( string $title = '', bool $is_skippable = false, string $url = '', bool $is_completable = true ) {
         $this->title          = $title;
@@ -89,14 +89,6 @@ class Button {
         $this->modal_name = $modal_name;
     }
 
-    public function get_is_astra_needed(): bool {
-        return $this->is_astra_needed;
-    }
-
-    public function set_is_astra_needed( bool $is_astra_needed ): void {
-        $this->is_astra_needed = $is_astra_needed;
-    }
-
     public function get_is_completable(): bool {
         return $this->is_completable;
     }
@@ -105,17 +97,25 @@ class Button {
         $this->is_completable = $is_completable;
     }
 
+    public function get_encoded_url(): string {
+        return $this->encoded_url;
+    }
+
+    public function set_encoded_url( string $encoded_url ): void {
+        $this->encoded_url = $encoded_url;
+    }
+
     /**
      * @return array
      */
     public function to_array(): array {
         return array(
-            'title'           => $this->get_title(),
-            'is_skippable'    => $this->get_is_skippable(),
-            'is_astra_needed' => $this->get_is_astra_needed(),
-            'url'             => $this->get_url(),
-            'modal_name'      => $this->get_modal_name(),
-            'is_completable'  => $this->get_is_completable(),
+            'title'          => $this->get_title(),
+            'is_skippable'   => $this->get_is_skippable(),
+            'url'            => $this->get_url(),
+            'encoded_url'    => $this->get_encoded_url(),
+            'modal_name'     => $this->get_modal_name(),
+            'is_completable' => $this->get_is_completable(),
         );
     }
 }

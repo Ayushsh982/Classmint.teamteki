@@ -7,18 +7,15 @@ use Hostinger\WpHelper\Utils as Helper;
 use Hostinger\EasyOnboarding\Helper as EasyOnboardingHelper;
 
 class Surveys {
-    public const TIME_15_MINUTES                  = 900;
-    public const DAY_IN_SECONDS                   = 86400;
-    public const WOO_SURVEY_ID                    = 'woo_survey';
-    public const PREBUILD_WEBSITE_SURVEY_ID       = 'prebuild_website';
-    public const AI_ONBOARDING_SURVEY_ID          = 'ai_onboarding';
-    public const PREBUILD_WEBSITE_SURVEY_LOCATION = 'wordpress_prebuild_website';
-    public const WOO_SURVEY_LOCATION              = 'wordpress_woocommerce_onboarding';
-    public const AI_ONBOARDING_SURVEY_LOCATION    = 'wordpress_ai_onboarding';
-    public const WOO_SURVEY_PRIORITY              = 100;
-    public const PREBUILD_WEBSITE_SURVEY_PRIORITY = 90;
-    public const AI_ONBOARDING_SURVEY_PRIORITY    = 80;
-    public const SUBMITTED_SURVEY_TRANSIENT       = 'submitted_survey_transient';
+    public const TIME_15_MINUTES               = 900;
+    public const DAY_IN_SECONDS                = 86400;
+    public const WOO_SURVEY_ID                 = 'woo_survey';
+    public const AI_ONBOARDING_SURVEY_ID       = 'ai_onboarding';
+    public const WOO_SURVEY_LOCATION           = 'wordpress_woocommerce_onboarding';
+    public const AI_ONBOARDING_SURVEY_LOCATION = 'wordpress_ai_onboarding';
+    public const WOO_SURVEY_PRIORITY           = 100;
+    public const AI_ONBOARDING_SURVEY_PRIORITY = 80;
+    public const SUBMITTED_SURVEY_TRANSIENT    = 'submitted_survey_transient';
     private SurveyManager $survey_manager;
 
     public function __construct( SurveyManager $survey_manager ) {
@@ -37,18 +34,11 @@ class Surveys {
             $surveys[]        = $woo_survey;
         }
 
-        if ( $this->is_prebuild_website_survey_enabled() ) {
-            $score_question          = esc_html__( 'How would you rate your experience building a website based on a pre-built template? (Score 1-10)', 'hostinger-easy-onboarding' );
-            $comment_question        = esc_html__( 'How could we make it easier to create a new WordPress website?', 'hostinger-easy-onboarding' );
-            $prebuild_website_survey = SurveyManager::addSurvey( self::PREBUILD_WEBSITE_SURVEY_ID, $score_question, $comment_question, self::PREBUILD_WEBSITE_SURVEY_LOCATION, self::PREBUILD_WEBSITE_SURVEY_PRIORITY );
-            $surveys[]               = $prebuild_website_survey;
-        }
-
         if ( $this->is_ai_onboarding_survey_enabled() ) {
-            $score_question          = esc_html__( 'How would you rate your experience using our AI content generation tools in onboarding? (Scale 1-10)', 'hostinger-easy-onboarding' );
-            $comment_question        = esc_html__( 'Do you have any comments/suggestions to improve our AI tools?', 'hostinger-easy-onboarding' );
-            $prebuild_website_survey = SurveyManager::addSurvey( self::AI_ONBOARDING_SURVEY_ID, $score_question, $comment_question, self::AI_ONBOARDING_SURVEY_LOCATION, self::AI_ONBOARDING_SURVEY_PRIORITY );
-            $surveys[]               = $prebuild_website_survey;
+            $score_question       = esc_html__( 'How would you rate your experience using our AI content generation tools in onboarding?', 'hostinger-easy-onboarding' );
+            $comment_question     = esc_html__( 'Do you have any comments/suggestions to improve our AI tools?', 'hostinger-easy-onboarding' );
+            $ai_onboarding_survey = SurveyManager::addSurvey( self::AI_ONBOARDING_SURVEY_ID, $score_question, $comment_question, self::AI_ONBOARDING_SURVEY_LOCATION, self::AI_ONBOARDING_SURVEY_PRIORITY );
+            $surveys[]            = $ai_onboarding_survey;
         }
 
         return $surveys;
@@ -74,26 +64,6 @@ class Surveys {
         }
 
         return $not_submitted && $not_completed && $is_woocommerce_page && $woo_onboarding_completed && $is_client_eligible;
-    }
-
-    public function is_prebuild_website_survey_enabled(): bool {
-
-        if ( defined( 'DOING_AJAX' ) && \DOING_AJAX ) {
-            return false;
-        }
-
-        $helper                  = new Helper();
-        $not_submitted           = ! get_transient( self::SUBMITTED_SURVEY_TRANSIENT );
-        $not_completed           = $this->survey_manager->isSurveyNotCompleted( self::PREBUILD_WEBSITE_SURVEY_ID );
-        $is_hostinger_admin_page = $helper->isThisPage( 'hostinger-get-onboarding' );
-        $is_client_eligible      = $this->survey_manager->isClientEligible();
-        $astra_templates_active  = $helper->isPluginActive( 'astra-sites' );
-
-        if ( ! $is_hostinger_admin_page || ! $this->is_within_creation_date_limit() ) {
-            return false;
-        }
-
-        return $not_submitted && $not_completed && $is_client_eligible && $astra_templates_active;
     }
 
     public function is_ai_onboarding_survey_enabled(): bool {

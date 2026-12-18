@@ -2,13 +2,17 @@
 
 namespace Hostinger\EasyOnboarding;
 
+use Hostinger\Amplitude\DomainResolver;
+use Hostinger\Amplitude\SoftwareIdResolver;
 use Hostinger\EasyOnboarding\Admin\Surveys;
+use Hostinger\EasyOnboarding\Rest\HostingRoutes;
 use Hostinger\EasyOnboarding\Rest\Routes;
 use Hostinger\EasyOnboarding\Rest\StepRoutes;
 use Hostinger\EasyOnboarding\Rest\TutorialRoutes;
 use Hostinger\EasyOnboarding\Rest\WelcomeRoutes;
 use Hostinger\EasyOnboarding\Rest\WooRoutes;
 use Hostinger\EasyOnboarding\Admin\Assets as AdminAssets;
+use Hostinger\EasyOnboarding\Admin\Elementor\Assets as ElementorAssets;
 use Hostinger\EasyOnboarding\Admin\Hooks as AdminHooks;
 use Hostinger\EasyOnboarding\Admin\Menu as AdminMenu;
 use Hostinger\EasyOnboarding\Admin\Partnership;
@@ -69,6 +73,26 @@ class Bootstrap {
         );
     }
 
+    private function create_proxy_client(): Client {
+        $helper = new Helper();
+        $config = new Config();
+
+        return new Client(
+            $config->getConfigValue( 'base_proxy_rest_uri', HOSTINGER_EASY_ONBOARDING_PROXY_URI ),
+            array(
+                Config::TOKEN_HEADER  => $helper->getApiToken(),
+                Config::DOMAIN_HEADER => $helper->getHostInfo(),
+            )
+        );
+    }
+
+    private function create_hosting_routes( Helper $helper ): HostingRoutes {
+        $proxy_client         = $this->create_proxy_client();
+        $software_id_resolver = new SoftwareIdResolver( $helper, new Config(), $proxy_client );
+
+        return new HostingRoutes( $helper, $proxy_client, $software_id_resolver, new DomainResolver( $helper ) );
+    }
+
     private function get_helper(): Helper {
         return new Helper();
     }
@@ -91,6 +115,7 @@ class Bootstrap {
     private function load_admin_dependencies(): void {
         $this->surveys();
         new AdminAssets();
+        new ElementorAssets();
         new AdminHooks();
         new AdminMenu();
         new AdminRedirects();
@@ -105,7 +130,15 @@ class Bootstrap {
         $helper = $this->get_helper();
         $client = $this->create_client();
 
-        $routes = new Routes( new WelcomeRoutes(), new StepRoutes(), new WooRoutes(), new TutorialRoutes(), $client, $helper );
+        $routes = new Routes(
+            new WelcomeRoutes(),
+            new StepRoutes(),
+            new WooRoutes(),
+            new TutorialRoutes(),
+            $this->create_hosting_routes( $helper ),
+            $client,
+            $helper
+        );
 
         $routes->init();
     }

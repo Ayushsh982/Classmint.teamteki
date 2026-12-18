@@ -115,7 +115,10 @@ class StepCategory {
             return $step;
         }
 
-        $step->set_is_completed( (bool) $onboarding_steps[ $this->get_id() ][ $step->get_id() ] );
+        $status = $onboarding_steps[ $this->get_id() ][ $step->get_id() ];
+
+        $step->set_is_completed( true );
+        $step->set_is_skipped( $status === Onboarding::STEP_STATUS_SKIPPED );
 
         return $step;
     }

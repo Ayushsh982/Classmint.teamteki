@@ -57,6 +57,7 @@ class Routes {
      * @param StepRoutes     $step_routes
      * @param WooRoutes      $woo_routes
      * @param TutorialRoutes $tutorial_routes
+     * @param HostingRoutes  $hosting_routes
      * @param Client $client
      * @param Helper $helper
      */
@@ -65,6 +66,7 @@ class Routes {
         StepRoutes $step_routes,
         WooRoutes $woo_routes,
         TutorialRoutes $tutorial_routes,
+        HostingRoutes $hosting_routes,
         Client $client,
         Helper $helper
     ) {
@@ -74,7 +76,7 @@ class Routes {
         $this->tutorial_routes   = $tutorial_routes;
         $this->client            = $client;
         $this->helper            = $helper;
-        $this->hosting_routes    = new HostingRoutes( $helper );
+        $this->hosting_routes    = $hosting_routes;
         $this->onboarding_routes = new OnboardingRoutes( $client, $helper );
     }
 
@@ -147,17 +149,6 @@ class Routes {
             array(
                 'methods'             => 'POST',
                 'callback'            => array( $this->welcome_routes, 'update_welcome_status' ),
-                'permission_callback' => array( $this, 'permission_check' ),
-            )
-        );
-
-        // Update addons banner status.
-        register_rest_route(
-            HOSTINGER_EASY_ONBOARDING_REST_API_BASE,
-            'update-addons-banner-status',
-            array(
-                'methods'             => 'POST',
-                'callback'            => array( $this->welcome_routes, 'update_addons_banner_status' ),
                 'permission_callback' => array( $this, 'permission_check' ),
             )
         );
@@ -263,17 +254,6 @@ class Routes {
                 'permission_callback' => array( $this, 'permission_check' ),
             )
         );
-
-        // Install affiliate theme.
-        register_rest_route(
-            HOSTINGER_EASY_ONBOARDING_REST_API_BASE,
-            'install-affiliate-theme',
-            array(
-                'methods'             => 'POST',
-                'callback'            => array( $this->step_routes, 'install_affiliate_theme' ),
-                'permission_callback' => array( $this, 'permission_check' ),
-            )
-        );
     }
 
     /**
@@ -357,50 +337,10 @@ class Routes {
 
         register_rest_route(
             HOSTINGER_EASY_ONBOARDING_REST_API_BASE,
-            'get-suggested-themes',
-            array(
-                'methods'             => 'GET',
-                'callback'            => array( $this->onboarding_routes, 'get_suggested_themes' ),
-                'permission_callback' => array( $this, 'permission_check' ),
-            )
-        );
-
-        register_rest_route(
-            HOSTINGER_EASY_ONBOARDING_REST_API_BASE,
-            'get-astra-templates',
-            array(
-                'methods'             => 'GET',
-                'callback'            => array( $this->onboarding_routes, 'get_astra_templates' ),
-                'permission_callback' => array( $this, 'permission_check' ),
-            )
-        );
-
-        register_rest_route(
-            HOSTINGER_EASY_ONBOARDING_REST_API_BASE,
             'get-website-data',
             array(
                 'methods'             => 'GET',
                 'callback'            => array( $this->onboarding_routes, 'get_website_data' ),
-                'permission_callback' => array( $this, 'permission_check' ),
-            )
-        );
-
-        register_rest_route(
-            HOSTINGER_EASY_ONBOARDING_REST_API_BASE,
-            'get-astra-template-import-status',
-            array(
-                'methods'             => 'GET',
-                'callback'            => array( $this->onboarding_routes, 'get_astra_template_import_status' ),
-                'permission_callback' => array( $this, 'permission_check' ),
-            )
-        );
-
-        register_rest_route(
-            HOSTINGER_EASY_ONBOARDING_REST_API_BASE,
-            'import-astra-template',
-            array(
-                'methods'             => 'POST',
-                'callback'            => array( $this->onboarding_routes, 'import_astra_template' ),
                 'permission_callback' => array( $this, 'permission_check' ),
             )
         );
@@ -437,10 +377,10 @@ class Routes {
 
         register_rest_route(
             HOSTINGER_EASY_ONBOARDING_REST_API_BASE,
-            'get-homepage-edit-url',
+            'get-email-providers',
             array(
                 'methods'             => 'GET',
-                'callback'            => array( $this->onboarding_routes, 'get_homepage_edit_url' ),
+                'callback'            => array( $this->onboarding_routes, 'get_email_providers' ),
                 'permission_callback' => array( $this, 'permission_check' ),
             )
         );

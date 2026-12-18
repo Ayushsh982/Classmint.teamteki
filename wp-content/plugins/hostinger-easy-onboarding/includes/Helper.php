@@ -13,6 +13,8 @@ class Helper {
 
     public const HOSTINGER_FREE_SUBDOMAIN_URL     = 'hostingersite.com';
     public const HOSTINGER_DEV_FREE_SUBDOMAIN_URL = 'hostingersite.dev';
+    private const HOSTINGER_DOMAIN                = 'hostinger.com';
+    private const HOSTINGER_STAGING_DOMAIN        = 'hostinger.dev';
     public const CLIENT_WOO_COMPLETED_ACTIONS     = 'woocommerce_task_list_tracked_completed_tasks';
     private const PROMOTIONAL_LINKS               = array(
         'fr_FR' => 'https://www.hostinger.fr/cpanel-login?r=%2Fjump-to%2Fnew-panel%2Fsection%2Freferrals&utm_source=Banner&utm_medium=HostingerWPplugin',
@@ -71,10 +73,9 @@ class Helper {
 
     public const HOMEPAGE_DISPLAY = 'page';
 
-    private const HPANEL_DOMAIN_URL = 'https://hpanel.hostinger.com/websites/';
+    public const HPANEL_WEBSITES_PATH = '/websites';
 
-    public const HIDE_ADDONS_BANNER = 'hostinger_hide_addons_banner';
-    public const HIDE_REACH_BANNER  = 'hostinger_hide_reach_banner';
+    public const HIDE_REACH_BANNER = 'hostinger_hide_reach_banner';
 
     /**
      *
@@ -141,9 +142,28 @@ class Helper {
     }
 
     public function is_free_subdomain(): bool {
-        $site_url = preg_replace( '#^https?://#', '', get_site_url() );
+        $site_url = preg_replace( '#^https?://#', '', (string) get_option( 'siteurl' ) );
 
-        return ! empty( $site_url ) && ( strpos( $site_url, self::HOSTINGER_FREE_SUBDOMAIN_URL ) !== false || strpos( $site_url, self::HOSTINGER_DEV_FREE_SUBDOMAIN_URL ) );
+        return ! empty( $site_url ) && ( strpos( $site_url, self::HOSTINGER_FREE_SUBDOMAIN_URL ) !== false || strpos( $site_url, self::HOSTINGER_DEV_FREE_SUBDOMAIN_URL ) !== false );
+    }
+
+    public function get_ai_domain_query(): string {
+        $description = trim( wp_strip_all_tags( (string) get_option( 'hostinger_ai_description', '' ) ) );
+        $brand_name  = trim( wp_strip_all_tags( (string) get_option( 'hostinger_ai_brand_name', '' ) ) );
+
+        if ( $description !== '' && $brand_name !== '' ) {
+            return sprintf( '%s brand name: %s', $description, $brand_name );
+        }
+
+        if ( $description !== '' ) {
+            return $description;
+        }
+
+        if ( $brand_name !== '' ) {
+            return sprintf( 'brand name: %s', $brand_name );
+        }
+
+        return '';
     }
 
     /**
@@ -203,7 +223,13 @@ class Helper {
         $subdomain  = ( count( $host_parts ) > 2 ) ? array_shift( $host_parts ) . '.' : '';
         $domain     = implode( '.', $host_parts );
 
-        return self::HPANEL_DOMAIN_URL . $domain . ( $subdomain ? "/wordpress/dashboard/$subdomain$domain" : '' );
+        $path = self::HPANEL_WEBSITES_PATH . '/' . $domain;
+
+        if ( $subdomain ) {
+            $path .= "/wordpress/dashboard/$subdomain$domain";
+        }
+
+        return $this->get_hpanel_url( $path );
     }
 
     public function check_transient_eligibility( $transient_request_key, $cache_time = 3600 ): bool {
@@ -212,7 +238,7 @@ class Helper {
             set_transient( $transient_request_key, true, $cache_time );
 
             // Check if transient was set successfully.
-            if ( false === get_transient( $transient_request_key ) ) {
+            if ( get_transient( $transient_request_key ) === false ) {
                 throw new \Exception( 'Unable to create transient in WordPress.' );
             }
 
@@ -350,6 +376,31 @@ class Helper {
         return false;
     }
 
+    public function is_full_screen_onboarding_pending(): bool {
+        if ( get_option( 'hostinger_onboarding_completed', false ) !== false ) {
+            return false;
+        }
+
+        return $this->is_new_website();
+    }
+
+    private function is_new_website(): bool {
+        $first_admin = get_users(
+            array(
+                'role'    => 'administrator',
+                'orderby' => 'ID',
+                'order'   => 'ASC',
+                'number'  => 1,
+            )
+        );
+
+        if ( empty( $first_admin ) ) {
+            return true;
+        }
+
+        return ( time() - strtotime( $first_admin[0]->user_registered ) ) <= DAY_IN_SECONDS;
+    }
+
     public function is_website_onboarding_completed(): bool {
         $all_steps  = Actions::get_category_action_lists()[ Onboarding::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID ];
         $onboarding = new Onboarding();
@@ -391,14 +442,6 @@ class Helper {
 
     public function is_selling_digital_products(): bool {
         return in_array( 'digital', $this->get_store_industry(), true );
-    }
-
-    public function get_addons_banner_status(): bool {
-        if ( get_transient( self::HIDE_ADDONS_BANNER ) || ! current_user_can( 'manage_options' ) ) {
-            return false;
-        }
-
-        return $this->is_oldest_user_older_than( '1 week' );
     }
 
     public function get_reach_banner_status(): bool {
@@ -459,17 +502,28 @@ class Helper {
         );
     }
 
+    /**
+     * Domain of the Hostinger dashboard this site belongs to, which the site language never decides.
+     */
     public function get_reseller_domain(): string {
-        $website_locale  = get_locale() ?? 'en_US';
-        $reseller_locale = get_option( 'hostinger_reseller', '' );
-        $locale          = self::HOSTINGER_LOCALES[ $website_locale ] ?? 'hostinger.com';
-        $base_domain     = $reseller_locale ? $reseller_locale : $locale;
-
-        if ( isset( $_SERVER['H_STAGING'] ) && filter_var( $_SERVER['H_STAGING'], FILTER_VALIDATE_BOOLEAN ) === true ) {
-            $base_domain = 'hostinger.dev';
+        if ( self::is_staging() ) {
+            return self::HOSTINGER_STAGING_DOMAIN;
         }
 
-        return $base_domain;
+        $reseller_domain = (string) get_option( 'hostinger_reseller', '' );
+
+        return $reseller_domain !== '' ? $reseller_domain : self::HOSTINGER_DOMAIN;
+    }
+
+    /**
+     * @param string $path Absolute path within hPanel, e.g. '/billing/subscriptions'.
+     */
+    public function get_hpanel_url( string $path = '' ): string {
+        return 'https://hpanel.' . $this->get_reseller_domain() . $path;
+    }
+
+    private static function is_staging(): bool {
+        return isset( $_SERVER['H_STAGING'] ) && filter_var( $_SERVER['H_STAGING'], FILTER_VALIDATE_BOOLEAN ) === true;
     }
 
     private function is_oldest_user_older_than( string $period = '1 week' ): bool {

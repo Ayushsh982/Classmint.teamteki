@@ -20,6 +20,7 @@ class Actions {
     public const GOOGLE_KIT          = 'google_kit';
     public const REACH               = 'hostinger_reach';
     public const ENABLE_AI_DISCOVERY = 'enable_ai_discovery';
+    public const CLAIM_EMAIL         = 'claim_email';
     public const ACTIONS_LIST        = array(
         self::DOMAIN_IS_CONNECTED,
     );
@@ -58,6 +59,8 @@ class Actions {
             $list[] = self::STORE_TASKS;
         }
 
+        $list[] = self::CLAIM_EMAIL;
+
         $list[] = self::GOOGLE_KIT;
 
         if ( self::is_enable_ai_discovery_step_eligible() ) {
@@ -65,16 +68,6 @@ class Actions {
         }
 
         $list[] = self::REACH;
-
-        return $list;
-    }
-
-    public static function get_action_list_without_reach(): array {
-        $list        = self::get_action_list();
-        $reach_index = array_search( self::REACH, $list, true );
-        if ( $reach_index !== false ) {
-            unset( $list[ $reach_index ] );
-        }
 
         return $list;
     }
@@ -99,7 +92,7 @@ class Actions {
         $free_domains      = '/hostingersite\.com|hostinger\.dev/';
         $is_active         = is_plugin_active( 'hostinger/hostinger.php' );
         $is_hostinger_user = ! empty( $_SERVER['H_PLATFORM'] );
-        $is_free_domain    = preg_match( $free_domains, get_site_url() );
+        $is_free_domain    = preg_match( $free_domains, (string) get_option( 'siteurl' ) );
 
         return $is_active && $is_hostinger_user && ! $is_free_domain;
     }

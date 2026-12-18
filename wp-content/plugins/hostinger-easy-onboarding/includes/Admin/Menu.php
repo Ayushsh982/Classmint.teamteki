@@ -2,20 +2,24 @@
 
 namespace Hostinger\EasyOnboarding\Admin;
 
+use Hostinger\EasyOnboarding\Helper;
 use Hostinger\WpHelper\Utils;
 
 defined( 'ABSPATH' ) || exit;
 
 class Menu {
-    public const WEBSITE_LIST_URL     = 'https://hpanel.hostinger.com/websites';
-    public const HPANEL_HOME          = 'https://hpanel.hostinger.com';
-    public const WEBSITE_BILLINGS_URL = 'https://hpanel.hostinger.com/billing/subscriptions';
+    private const WEBSITE_BILLINGS_PATH = '/billing/subscriptions';
+
+    private Helper $helper;
 
     public function __construct() {
+        $this->helper = new Helper();
+
         add_filter( 'hostinger_menu_subpages', array( $this, 'add_menu_sub_pages' ) );
         add_filter( 'hostinger_admin_menu_bar_items', array( $this, 'add_admin_bar_items' ) );
         add_filter( 'hostinger_admin_menu_bar_items', array( $this, 'add_hpanel_bar_items' ), 999 );
         add_action( 'admin_menu', array( $this, 'register_hidden_full_screen_page' ) );
+        add_action( 'admin_menu', array( $this, 'register_hidden_hostinger_hub_page' ) );
     }
 
     /**
@@ -26,7 +30,7 @@ class Menu {
     public function add_admin_bar_items( array $menu_items ): array {
         $menu_items[] = array(
             'id'    => 'hostinger-easy-onboarding-admin-bar-onboarding',
-            'title' => esc_html__( 'Onboarding', 'hostinger-easy-onboarding' ),
+            'title' => esc_html__( 'Hub', 'hostinger-easy-onboarding' ),
             'href'  => admin_url( 'admin.php?page=hostinger-get-onboarding' ),
         );
 
@@ -49,8 +53,8 @@ class Menu {
 
         $menu_items[] = array(
             'id'    => 'hostinger_hpanel_home_admin_bar',
-            'title' => esc_html__( 'hPanel - Home', 'hostinger-easy-onboarding' ) . $external_icon,
-            'href'  => self::HPANEL_HOME,
+            'title' => esc_html__( 'Hostinger dashboard - Home', 'hostinger-easy-onboarding' ) . $external_icon,
+            'href'  => $this->helper->get_hpanel_url(),
             'meta'  => array(
                 'target' => '_blank',
             ),
@@ -58,8 +62,8 @@ class Menu {
 
         $menu_items[] = array(
             'id'    => 'hostinger_website_list_admin_bar',
-            'title' => esc_html__( 'hPanel - Websites', 'hostinger-easy-onboarding' ) . $external_icon,
-            'href'  => self::WEBSITE_LIST_URL,
+            'title' => esc_html__( 'Hostinger dashboard - Websites', 'hostinger-easy-onboarding' ) . $external_icon,
+            'href'  => $this->helper->get_hpanel_url( Helper::HPANEL_WEBSITES_PATH ),
             'meta'  => array(
                 'target' => '_blank',
             ),
@@ -67,8 +71,8 @@ class Menu {
 
         $menu_items[] = array(
             'id'    => 'hostinger_billings_admin_bar',
-            'title' => esc_html__( 'hPanel - Billing', 'hostinger-easy-onboarding' ) . $external_icon,
-            'href'  => self::WEBSITE_BILLINGS_URL,
+            'title' => esc_html__( 'Hostinger dashboard - Billing', 'hostinger-easy-onboarding' ) . $external_icon,
+            'href'  => $this->helper->get_hpanel_url( self::WEBSITE_BILLINGS_PATH ),
             'meta'  => array(
                 'target' => '_blank',
             ),
@@ -84,8 +88,8 @@ class Menu {
      */
     public function add_menu_sub_pages( array $submenus ): array {
         $submenus[] = array(
-            'page_title'      => __( 'Onboarding', 'hostinger-easy-onboarding' ),
-            'menu_title'      => __( 'Onboarding', 'hostinger-easy-onboarding' ),
+            'page_title'      => __( 'Hub', 'hostinger-easy-onboarding' ),
+            'menu_title'      => __( 'Hub', 'hostinger-easy-onboarding' ),
             'capability'      => 'manage_options',
             'menu_slug'       => 'hostinger-get-onboarding',
             'callback'        => array( $this, 'render_onboarding' ),
@@ -100,6 +104,8 @@ class Menu {
      * @return void
      */
     public function render_onboarding(): void {
+        $this->deny_unless_user_can( 'manage_options' );
+
         include_once __DIR__ . '/Views/Onboarding.php';
     }
 
@@ -115,6 +121,33 @@ class Menu {
     }
 
     public function render_full_screen_onboarding(): void {
+        $this->deny_unless_user_can( 'manage_options' );
+
         include_once __DIR__ . '/Views/FullScreenOnboarding.php';
+    }
+
+    public function register_hidden_hostinger_hub_page(): void {
+        add_submenu_page(
+            'hts',
+            __( 'Hostinger Hub', 'hostinger-easy-onboarding' ),
+            __( 'Hostinger Hub', 'hostinger-easy-onboarding' ),
+            'manage_options',
+            'hostinger-hub',
+            array( $this, 'render_hostinger_hub' )
+        );
+    }
+
+    public function render_hostinger_hub(): void {
+        $this->deny_unless_user_can( 'manage_options' );
+
+        include_once __DIR__ . '/Views/HostingerHub.php';
+    }
+
+    private function deny_unless_user_can( string $capability ): void {
+        if ( current_user_can( $capability ) ) {
+            return;
+        }
+
+        wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'hostinger-easy-onboarding' ), '', array( 'response' => 403 ) );
     }
 }

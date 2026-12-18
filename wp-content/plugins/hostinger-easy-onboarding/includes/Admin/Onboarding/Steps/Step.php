@@ -16,6 +16,11 @@ class Step {
     private bool $is_completed = false;
 
     /**
+     * @var bool
+     */
+    private bool $is_skipped = false;
+
+    /**
      * @var string
      */
     private string $title = '';
@@ -90,6 +95,22 @@ class Step {
      */
     public function set_is_completed( bool $is_completed ): void {
         $this->is_completed = $is_completed;
+    }
+
+    /**
+     * @return bool
+     */
+    public function get_is_skipped(): bool {
+        return $this->is_skipped;
+    }
+
+    /**
+     * @param bool $is_skipped
+     *
+     * @return void
+     */
+    public function set_is_skipped( bool $is_skipped ): void {
+        $this->is_skipped = $is_skipped;
     }
 
     /**
@@ -198,6 +219,7 @@ class Step {
         return array(
             'id'               => $this->get_id(),
             'is_completed'     => $this->get_is_completed(),
+            'is_skipped'       => $this->get_is_skipped(),
             'title'            => $this->get_title(),
             'description'      => $this->get_description(),
             'image_url'        => $this->get_image_url(),

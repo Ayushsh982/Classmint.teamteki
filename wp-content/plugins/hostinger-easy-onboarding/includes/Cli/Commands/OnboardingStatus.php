@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Class OnboardingStatus
  *
- * This class defines the WP-CLI command for checking the status of Hostinger Easy Onboarding.
+ * This class defines the WP-CLI command for checking the status of Hostinger Hub onboarding.
  */
 class OnboardingStatus implements CLICommand {
     /**
@@ -26,11 +26,11 @@ class OnboardingStatus implements CLICommand {
                 'hostinger onboarding',
                 self::class,
                 array(
-                    'shortdesc' => 'Check the status of Hostinger Easy Onboarding',
-                    'longdesc'  => 'This command allows you to check the status of Hostinger Easy Onboarding Progress for the WooCommerce store.' . "\n\n" .
+                    'shortdesc' => 'Check the status of Hostinger Hub onboarding',
+                    'longdesc'  => 'This command allows you to check the status of Hostinger Hub onboarding for the WooCommerce store.' . "\n\n" .
                         '## EXAMPLES' . "\n\n" .
                         '  wp hostinger onboarding woocommerce_status' . "\n" .
-                        '  Returns whether Hostinger Easy Onboarding for WooCommerce Store setup is completed or is ready to sell in JSON.',
+                        '  Returns whether Hostinger Hub onboarding for the WooCommerce store is completed or the store is ready to sell, in JSON.',
                 )
             );
         }

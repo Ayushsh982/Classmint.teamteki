@@ -12,6 +12,8 @@ use WP_Post;
 defined( 'ABSPATH' ) || exit;
 
 class AutocompleteSteps {
+    private const INITIAL_PLUGINS_OPTION_NAME = 'hostinger_easy_onboarding_initial_plugins';
+
     /**
      * @var Helper
      */
@@ -45,9 +47,7 @@ class AutocompleteSteps {
             add_action( 'admin_init', array( $this, 'affiliate_plugin_connected' ) );
         }
 
-        if ( is_admin() && isset( $_GET['page'] ) && $_GET['page'] === 'hostinger' ) {
-            add_action( 'admin_init', array( $this, 'domain_is_connected' ) );
-        }
+        add_action( 'admin_init', array( $this, 'domain_is_connected' ) );
 
         if ( $this->helper->is_store_setup_completed() ) {
             add_action( 'admin_init', array( $this, 'website_setup_completed' ) );
@@ -59,11 +59,11 @@ class AutocompleteSteps {
 
         add_action( 'admin_init', array( $this, 'check_ai_discovery_is_enabled' ) );
 
+        add_action( 'admin_init', array( $this, 'check_plugin_was_added' ) );
+
         if ( is_plugin_active( 'hostinger-reach/hostinger-reach.php' ) ) {
             add_action( 'admin_init', array( $this, 'reach_plugin_connected' ) );
         }
-
-        add_action( 'admin_init', array( $this, 'check_onboarding_steps_was_completed' ) );
     }
 
     public function init_onboarding(): void {
@@ -83,7 +83,7 @@ class AutocompleteSteps {
             return;
         }
 
-        if ( $this->onboarding->is_completed( $category_id, $action ) ) {
+        if ( $this->onboarding->is_completed_successfully( $category_id, $action ) ) {
             return;
         }
 
@@ -107,12 +107,6 @@ class AutocompleteSteps {
     }
 
     public function reach_plugin_connected(): void {
-        // Do not try to autocomplete step, because it is not added to steps list.
-        $onboarding_steps_was_completed = get_option( 'hostinger_onboarding_steps_was_completed', 0 );
-        if ( (int) $onboarding_steps_was_completed === 1 ) {
-            return;
-        }
-
         $action      = Admin_Actions::REACH;
         $category_id = $this->find_category_from_actions( $action );
 
@@ -120,7 +114,7 @@ class AutocompleteSteps {
             return;
         }
 
-        if ( $this->onboarding->is_completed( $category_id, $action ) ) {
+        if ( $this->onboarding->is_completed_successfully( $category_id, $action ) ) {
             return;
         }
 
@@ -154,7 +148,7 @@ class AutocompleteSteps {
             return;
         }
 
-        if ( $this->onboarding->is_completed( $category_id, $action ) ) {
+        if ( $this->onboarding->is_completed_successfully( $category_id, $action ) ) {
             return;
         }
 
@@ -180,11 +174,11 @@ class AutocompleteSteps {
             return;
         }
 
-        if ( $this->onboarding->is_completed( $category_id, $action ) ) {
+        if ( $this->onboarding->is_completed_successfully( $category_id, $action ) ) {
             return;
         }
 
-        if ( ! $this->helper->is_free_subdomain() && ! $this->helper->is_preview_domain() ) {
+        if ( ! $this->helper->is_free_subdomain() ) {
             if ( ! did_action( 'hostinger_domain_connected' ) ) {
                 $this->onboarding->complete_step( $category_id, $action );
 
@@ -208,7 +202,7 @@ class AutocompleteSteps {
             return;
         }
 
-        if ( $this->onboarding->is_completed( $category_id, $action ) ) {
+        if ( $this->onboarding->is_completed_successfully( $category_id, $action ) ) {
             return;
         }
 
@@ -231,7 +225,7 @@ class AutocompleteSteps {
             return;
         }
 
-        if ( $this->onboarding->is_completed( $category_id, $action ) || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+        if ( $this->onboarding->is_completed_successfully( $category_id, $action ) || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
             return;
         }
 
@@ -260,7 +254,7 @@ class AutocompleteSteps {
             return;
         }
 
-        if ( $this->onboarding->is_completed( Onboarding::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID, Admin_Actions::ADD_PRODUCT ) ) {
+        if ( $this->onboarding->is_completed_successfully( Onboarding::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID, Admin_Actions::ADD_PRODUCT ) ) {
             return;
         }
 
@@ -290,7 +284,7 @@ class AutocompleteSteps {
      * @return void
      */
     public function shipping_zone_added( int $instance_id, string $type, int $zone_id ): void {
-        if ( $this->onboarding->is_completed( Onboarding::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID, Admin_Actions::ADD_SHIPPING ) ) {
+        if ( $this->onboarding->is_completed_successfully( Onboarding::HOSTINGER_EASY_ONBOARDING_STORE_STEP_CATEGORY_ID, Admin_Actions::ADD_SHIPPING ) ) {
             return;
         }
 
@@ -307,7 +301,7 @@ class AutocompleteSteps {
     public function googlesite_connected(): void {
         $category = Onboarding::HOSTINGER_EASY_ONBOARDING_WEBSITE_STEP_CATEGORY_ID;
 
-        if ( $this->onboarding->is_completed( $category, Admin_Actions::GOOGLE_KIT ) ) {
+        if ( $this->onboarding->is_completed_successfully( $category, Admin_Actions::GOOGLE_KIT ) ) {
             return;
         }
 
@@ -329,20 +323,11 @@ class AutocompleteSteps {
             return;
         }
 
-        if ( $this->onboarding->is_completed( $category_id, $action ) ) {
+        if ( $this->onboarding->is_completed_successfully( $category_id, $action ) ) {
             return;
         }
 
         $this->onboarding->complete_step( $category_id, $action );
-    }
-
-    public function check_onboarding_steps_was_completed(): void {
-        $onboarding_steps_was_completed = get_option( 'hostinger_onboarding_steps_was_completed', null );
-        if ( ! is_null( $onboarding_steps_was_completed ) ) {
-            return;
-        }
-
-        update_option( 'hostinger_onboarding_steps_was_completed', ( $this->onboarding->is_onboarding_completed_without_reach() ? 1 : 0 ) );
     }
 
     public function check_ai_website_created(): void {
@@ -359,7 +344,7 @@ class AutocompleteSteps {
             return;
         }
 
-        if ( $this->onboarding->is_completed( $category_id, $action ) ) {
+        if ( $this->onboarding->is_completed_successfully( $category_id, $action ) ) {
             return;
         }
 
@@ -388,6 +373,49 @@ class AutocompleteSteps {
         }
     }
 
+    public function check_plugin_was_added(): void {
+        if ( wp_doing_ajax() ) {
+            return;
+        }
+
+        if ( $this->helper->is_full_screen_onboarding_pending() ) {
+            return;
+        }
+
+        $action      = Admin_Actions::PLUGINS;
+        $category_id = $this->find_category_from_actions( $action );
+
+        if ( empty( $category_id ) ) {
+            return;
+        }
+
+        if ( $this->onboarding->is_completed_successfully( $category_id, $action ) ) {
+            return;
+        }
+
+        $current_plugins = $this->get_site_plugins();
+        $initial_plugins = get_option( self::INITIAL_PLUGINS_OPTION_NAME, array() );
+
+        if ( empty( $initial_plugins ) ) {
+            update_option( self::INITIAL_PLUGINS_OPTION_NAME, $current_plugins, false );
+
+            return;
+        }
+
+        if ( ! $this->has_plugin_been_added( $initial_plugins, $current_plugins ) ) {
+            return;
+        }
+
+        $this->onboarding->complete_step( $category_id, $action );
+
+        $params = array(
+            'action'    => AmplitudeActions::ONBOARDING_ITEM_COMPLETED,
+            'step_type' => $action,
+        );
+
+        $this->amplitude->send_event( $params );
+    }
+
     /**
      * @param $action
      *
@@ -400,5 +428,25 @@ class AutocompleteSteps {
             }
         }
         return '';
+    }
+
+    private function get_site_plugins(): array {
+        if ( ! function_exists( 'get_plugins' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        }
+
+        $installed = array_keys( get_plugins() );
+
+        return array(
+            'installed' => $installed,
+            'active'    => array_values( array_filter( $installed, 'is_plugin_active' ) ),
+        );
+    }
+
+    private function has_plugin_been_added( array $initial_plugins, array $current_plugins ): bool {
+        $newly_installed = array_diff( $current_plugins['installed'], $initial_plugins['installed'] );
+        $newly_activated = array_diff( $current_plugins['active'], $initial_plugins['active'] );
+
+        return ! empty( $newly_installed ) || ! empty( $newly_activated );
     }
 }

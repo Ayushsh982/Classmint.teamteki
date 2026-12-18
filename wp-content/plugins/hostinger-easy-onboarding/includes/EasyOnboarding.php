@@ -7,7 +7,6 @@ use Hostinger\EasyOnboarding\Bootstrap;
 defined( 'ABSPATH' ) || exit;
 
 class EasyOnboarding {
-    protected string $plugin_name = 'Hostinger Easy Onboarding';
     protected string $version;
 
     public function bootstrap(): void {

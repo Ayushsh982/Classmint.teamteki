@@ -103,6 +103,7 @@ class StepRoutes {
 
         $step_category_id = sanitize_text_field( $parameters['step_category_id'] );
         $step_id          = sanitize_text_field( $parameters['step_id'] );
+        $is_skipped       = ! empty( $parameters['is_skipped'] );
 
         $onboarding = new Onboarding();
         $onboarding->init();
@@ -121,7 +122,7 @@ class StepRoutes {
 
         $data = array(
             'data' => array(
-                'saved' => $onboarding->complete_step( $step_category_id, $step_id ),
+                'saved' => $onboarding->complete_step( $step_category_id, $step_id, $is_skipped ),
             ),
         );
 
@@ -174,11 +175,6 @@ class StepRoutes {
         $helper      = new Helper();
         $plugin_path = $helper->get_plugin_main_file( $plugin );
 
-        if ( is_plugin_active( $plugin_path ) ) {
-            /* translators: %s plugin slug */
-            $errors['plugin'] = sprintf( __( '%s is already active', 'hostinger-easy-onboarding' ), 'plugin' );
-        }
-
         if ( is_wp_error( $plugin_path ) ) {
             $errors['plugin'] = $plugin_path->get_error_message();
         }
@@ -190,6 +186,18 @@ class StepRoutes {
                 array(
                     'status' => WP_Http::BAD_REQUEST,
                     'errors' => $errors,
+                )
+            );
+        }
+
+        if ( is_plugin_active( $plugin_path ) ) {
+            return new WP_Error(
+                'plugin_already_active',
+                __( 'Sorry, there are validation errors.', 'hostinger-easy-onboarding' ),
+                array(
+                    'status' => WP_Http::BAD_REQUEST,
+                    /* translators: %s plugin slug */
+                    'errors' => array( 'plugin' => sprintf( __( '%s is already active', 'hostinger-easy-onboarding' ), 'plugin' ) ),
                 )
             );
         }
@@ -308,10 +316,6 @@ class StepRoutes {
 
     public function install_ai_theme( WP_REST_Request $request ): WP_REST_Response|WP_Error {
         return $this->install_theme( 'hostinger-ai-theme' );
-    }
-
-    public function install_affiliate_theme( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-        return $this->install_theme( 'hostinger-affiliate-theme' );
     }
 
     public function install_plugin( WP_REST_Request $request ): WP_REST_Response|WP_Error {

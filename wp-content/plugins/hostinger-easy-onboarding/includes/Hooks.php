@@ -43,6 +43,7 @@ class Hooks {
         add_action( 'updated_option', array( $this, 'save_settings' ), 10, 1 );
         add_action( 'customize_save_after', array( $this, 'save_customizer_settings' ) );
         add_action( 'admin_bar_menu', array( $this, 'customize_admin_bar_logo' ), 100 );
+        add_action( 'admin_bar_menu', array( $this, 'custom_admin_bar_edit_site_link' ), 9999 );
         add_action( 'admin_bar_menu', array( $this, 'custom_admin_bar_edit_home_page_link' ), 9999 );
 
         add_action( 'plugins_loaded', array( $this, 'disable_prebuild_website_redirect' ) );
@@ -183,6 +184,10 @@ class Hooks {
             return false;
         }
 
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return false;
+        }
+
         $current_url    = home_url( add_query_arg( null, null ) );
         $url_components = wp_parse_url( $current_url );
 
@@ -234,7 +239,6 @@ class Hooks {
             AmplitudeActions::WP_BLACK_FRIDAY_BANNER_OFFER_SHOWN,
             AmplitudeActions::WP_CHANGED_LANG,
             AmplitudeActions::WP_PASSWORD_RESET,
-            AmplitudeActions::WP_ADDONS_BANNER_SHOWN,
             AmplitudeActions::WP_REACH_BANNER_SHOWN,
         );
 
@@ -293,12 +297,30 @@ class Hooks {
         );
     }
 
+    public function custom_admin_bar_edit_site_link( WP_Admin_Bar $wp_admin_bar ): void {
+        if ( ! function_exists( 'wp_is_block_theme' ) || ! wp_is_block_theme() ) {
+            return;
+        }
+
+        $wp_admin_bar->add_node(
+            array(
+                'id'    => 'site-editor',
+                'title' => __( 'Edit site', 'hostinger-easy-onboarding' ),
+                'href'  => admin_url( 'site-editor.php' ),
+            )
+        );
+    }
+
     public function custom_admin_bar_edit_home_page_link( WP_Admin_Bar $wp_admin_bar ): void {
         $front_page_id   = get_option( 'page_on_front' );
         $show_on_front   = get_option( 'show_on_front' );
         $has_static_page = $show_on_front === self::HOMEPAGE_DISPLAY && $front_page_id;
 
         if ( ! $has_static_page ) {
+            return;
+        }
+
+        if ( ! is_admin() && is_front_page() ) {
             return;
         }
 
