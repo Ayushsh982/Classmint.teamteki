@@ -65,6 +65,7 @@ if ( ! class_exists( 'Astra_Woocommerce' ) ) {
 			add_action( 'woocommerce_before_main_content', array( $this, 'before_main_content_start' ) );
 			add_action( 'woocommerce_after_main_content', array( $this, 'before_main_content_end' ) );
 			add_action( 'wp_enqueue_scripts', array( $this, 'add_scripts_styles' ) );
+			add_filter( 'woocommerce_single_product_video_thumbnail_html', array( $this, 'add_gallery_video_ratio' ), 10, 2 );
 			add_action( 'wp', array( $this, 'shop_customization' ), 5 );
 			add_action( 'wp_head', array( $this, 'single_product_customization' ), 5 );
 			add_action( 'wp', array( $this, 'woocommerce_init' ), 1 );
@@ -286,7 +287,7 @@ if ( ! class_exists( 'Astra_Woocommerce' ) ) {
 
 				$html = apply_filters( 'astra_addon_shop_cards_buttons_html', $markup, $product );
 
-				echo do_shortcode( $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped markup; do_shortcode() intentionally omitted so a shortcode in the request-derived card link cannot be executed.
 			}
 		}
 
@@ -1533,6 +1534,37 @@ if ( ! class_exists( 'Astra_Woocommerce' ) ) {
 		}
 
 		/**
+		 * Add a gallery video's own aspect ratio to its video tag.
+		 *
+		 * WooCommerce pauses inactive gallery videos, and a paused video is sized by its poster until it plays,
+		 * so a poster of a different shape gives the gallery slider the wrong slide height. The ratio feeds
+		 * `--ast-gallery-video-ratio` in the WooCommerce stylesheet; without stored dimensions the video keeps `aspect-ratio: auto`.
+		 *
+		 * @since 4.14.5
+		 * @param mixed $html          Product video slide HTML. Other filters may hand on a non-string, which is returned untouched.
+		 * @param int   $attachment_id Video attachment ID.
+		 * @return mixed
+		 */
+		public function add_gallery_video_ratio( $html, $attachment_id ) {
+			$metadata = wp_get_attachment_metadata( $attachment_id );
+
+			if ( ! is_string( $html ) || empty( $metadata['width'] ) || empty( $metadata['height'] ) ) {
+				return $html;
+			}
+
+			$video_style = esc_attr( '--ast-gallery-video-ratio: ' . absint( $metadata['width'] ) . ' / ' . absint( $metadata['height'] ) );
+
+			return preg_replace_callback(
+				'/<video\b/',
+				static function () use ( $video_style ) {
+					return '<video style="' . $video_style . '"';
+				},
+				$html,
+				1
+			);
+		}
+
+		/**
 		 * Enqueue styles
 		 *
 		 * @since 1.0.31
@@ -2550,6 +2582,17 @@ if ( ! class_exists( 'Astra_Woocommerce' ) ) {
 				}
 			}
 
+			// Flex ignores Astra Pro's text-align: right on the modern Thank You page, so right-align the order action buttons here.
+			if ( astra_has_pro_woocommerce_addon() && ! defined( 'CARTFLOWS_VER' ) && astra_get_option( 'checkout-modern-order-received' ) && is_order_received_page() ) {
+				$css_output .= astra_parse_css(
+					array(
+						'.woocommerce-checkout.woocommerce-order-received .woocommerce-order .woocommerce-order-details .order-actions--heading + td' => array(
+							'justify-content' => 'flex-end',
+						),
+					)
+				);
+			}
+
 			if ( ! is_shop() && ! is_product() ) {
 
 				$css_output .= astra_parse_css(
@@ -3504,7 +3547,10 @@ if ( ! class_exists( 'Astra_Woocommerce' ) ) {
 			/** @psalm-suppress RedundantConditionGivenDocblockType */ // phpcs:ignore Generic.Commenting.DocComment.MissingShort
 			$cart_count = null !== WC()->cart ? WC()->cart->get_cart_contents_count() : 0;
 			/** @psalm-suppress RedundantConditionGivenDocblockType */ // phpcs:ignore Generic.Commenting.DocComment.MissingShort
-			$aria_label = $cart_count > 0 ? "View Shopping Cart, {$cart_count} items" : 'View Shopping Cart, empty';
+			$aria_label = $cart_count > 0
+				/* translators: %d: number of items in the cart. */
+				? sprintf( _n( 'View Shopping Cart, %d item', 'View Shopping Cart, %d items', $cart_count, 'astra' ), $cart_count )
+				: __( 'View Shopping Cart, empty', 'astra' );
 
 			$cart_total_label_position = astra_get_option( 'woo-header-cart-icon-total-label-position' );
 			?>
@@ -3636,9 +3682,6 @@ if ( ! class_exists( 'Astra_Woocommerce' ) ) {
 
 				/** @psalm-suppress PossiblyFalseOperand */ // phpcs:ignore Generic.Commenting.DocComment.MissingShort
 				$current_url = substr( $customize_link, strpos( $customize_link, '?url=' ) + 1 );
-				/** @psalm-suppress PossiblyFalseOperand */ // phpcs:ignore Generic.Commenting.DocComment.MissingShort
-
-				$wp_admin_bar->remove_node( 'customize' );
 
 				if ( is_product() ) {
 					$customize_link = admin_url( 'customize.php' ) . '?autofocus[section]=section-woo-shop-single&' . $current_url;
@@ -3656,18 +3699,13 @@ if ( ! class_exists( 'Astra_Woocommerce' ) ) {
 					$customize_link = admin_url( 'customize.php' ) . '?autofocus[section]=woocommerce_product_catalog&' . $current_url;
 				}
 
-				$customize_node = array(
-					'id'    => 'customize',
-					'title' => __( 'Customize', 'astra' ),
-					'href'  => $customize_link,
-					'meta'  => array(
-						'class' => 'hide-if-no-customize',
-					),
+				// Update only the link of the existing node, so core's title, meta and icon (WP 7.2+) are kept.
+				$wp_admin_bar->add_node(
+					array(
+						'id'   => 'customize',
+						'href' => (string) $customize_link,
+					)
 				);
-
-				/** @psalm-suppress InvalidArgument */ // phpcs:ignore Generic.Commenting.DocComment.MissingShort
-				$wp_admin_bar->add_node( $customize_node );
-				/** @psalm-suppress InvalidArgument */ // phpcs:ignore Generic.Commenting.DocComment.MissingShort
 			}
 		}
 
@@ -3708,7 +3746,8 @@ if ( ! class_exists( 'Astra_Woocommerce' ) ) {
 		public function single_product_category() {
 			/** @psalm-suppress InvalidGlobal */ // phpcs:ignore Generic.Commenting.DocComment.MissingShort
 			global $product;
-			echo '<span class="single-product-category">' . wp_kses_post( wc_get_product_category_list( $product->get_id(), ', ' ) ) . '</span>';
+			$category_list = wc_get_product_category_list( $product->get_id(), ', ' );
+			echo '<span class="single-product-category">' . wp_kses_post( is_string( $category_list ) ? $category_list : '' ) . '</span>';
 		}
 
 		/**

@@ -116,6 +116,15 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 		private $detached_option_filters = array();
 
 		/**
+		 * AstraBuilderCustomizerData payload, built in enqueue_customizer_scripts() and printed as a
+		 * JSON data block in the controls footer.
+		 *
+		 * @since 4.14.2
+		 * @var array
+		 */
+		private $customizer_js_data = array();
+
+		/**
 		 * Initiator
 		 */
 		public static function get_instance() {
@@ -175,7 +184,25 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 		 * @return bool
 		 */
 		public static function is_customizer_context() {
-			return is_admin() || is_customize_preview() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI );
+			return is_admin() || is_customize_preview() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) || doing_action( 'customize_register' );
+		}
+
+		/**
+		 * Boot the Customizer for a manager built outside the usual contexts (e.g. by a plugin during a REST request).
+		 *
+		 * Runs first on customize_register so the config base, configurations and section types are registered
+		 * before any other callback needs them. Such a manager is not stored in the global, which Astra's
+		 * controls read, so it is set here when empty.
+		 *
+		 * @param WP_Customize_Manager $wp_customize Theme Customizer object.
+		 * @since 4.14.3
+		 * @return void
+		 */
+		public static function boot_for_manual_manager( $wp_customize ) {
+			if ( empty( $GLOBALS['wp_customize'] ) ) {
+				$GLOBALS['wp_customize'] = $wp_customize; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Core leaves it unset for a manager created by hand.
+			}
+			self::get_instance();
 		}
 
 		/**
@@ -220,6 +247,7 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 			add_action( 'customize_controls_enqueue_scripts', array( $this, 'controls_scripts' ) );
 			add_action( 'customize_controls_enqueue_scripts', array( $this, 'enqueue_customizer_scripts' ), 999 );
 
+			add_action( 'customize_controls_print_footer_scripts', array( $this, 'print_customizer_data_json' ), 5 );
 			add_action( 'customize_controls_print_footer_scripts', array( $this, 'print_footer_scripts' ) );
 
 			add_action( 'customize_register', array( $this, 'customize_register' ) );
@@ -461,6 +489,38 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 					array_push( self::$tabbed_sections, $section_id );
 				}
 			}
+		}
+
+		/**
+		 * Print the AstraBuilderCustomizerData payload as a JSON data block.
+		 *
+		 * Hooked at priority 5 on customize_controls_print_footer_scripts so the block precedes the
+		 * footer scripts (core prints those at priority 10), where astra-custom-control-script reads it.
+		 * Top-level scalars are cast to string and entity-decoded exactly as wp_localize_script() did,
+		 * so the JS sees the same values as before.
+		 *
+		 * @since 4.14.2
+		 * @return void
+		 */
+		public function print_customizer_data_json() {
+			if ( empty( $this->customizer_js_data ) ) {
+				return;
+			}
+
+			$data = $this->customizer_js_data;
+			foreach ( $data as $key => $value ) {
+				if ( is_scalar( $value ) ) {
+					$data[ $key ] = html_entity_decode( (string) $value, ENT_QUOTES, 'UTF-8' );
+				}
+			}
+
+			// JSON_HEX_TAG stops a literal </script> closing the block; JSON_UNESCAPED_SLASHES matches core's wp_localize_script() transport and avoids escaping every slash.
+			$json = wp_json_encode( $data, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES );
+			if ( false === $json ) {
+				return;
+			}
+
+			echo '<script type="application/json" id="astra-builder-customizer-data">' . $json . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON built with wp_json_encode() and JSON_HEX_TAG; an application/json block is not executed.
 		}
 
 		/**
@@ -1130,6 +1190,112 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 		}
 
 		/**
+		 * Remove keys from the localized control configs that the customizer JS never reads.
+		 *
+		 * Every control config passes through wp_parse_args() with the configuration defaults, so
+		 * PHP-only keys (capability, sanitize callbacks, datastore type, transport) reach the browser
+		 * as null on all ~3,000 controls. `link`, `settings` and `name` are derived from the control id
+		 * and are rebuilt by customizer.js hydrateDerivedKeys(), which walks the whole payload at boot
+		 * before anything reads it; addControl() only re-derives them for configs passed in by other
+		 * callers. Together these are ~2 MB of the inline payload.
+		 * Internal consumers (get_control_defaults(), prepare_tabbed_sections()) keep reading the
+		 * untouched self::$js_configs.
+		 *
+		 * @since 4.14.5
+		 * @param mixed $js_configs Configs as returned by get_js_configs().
+		 * @return mixed
+		 */
+		private static function strip_redundant_js_config_keys( $js_configs ) {
+			if ( ! is_array( $js_configs ) ) {
+				return $js_configs;
+			}
+
+			$unread_keys = array(
+				'capability',
+				'active_callback',
+				'sanitize_js_callback',
+				'theme_supports',
+				'selector',
+				'sanitize_callback',
+				'context',
+				'control',
+				'datastore_type',
+				'transport',
+				'link',
+				'settings',
+				'name',
+			);
+
+			foreach ( array( 'controls', 'sub_controls' ) as $bucket ) {
+				if ( empty( $js_configs[ $bucket ] ) || ! is_array( $js_configs[ $bucket ] ) ) {
+					continue;
+				}
+				foreach ( $js_configs[ $bucket ] as $group => $configs ) {
+					// A third party filtering astra_javascript_configurations can leave a non-array here.
+					if ( ! is_array( $configs ) ) {
+						continue;
+					}
+					foreach ( $configs as $index => $config ) {
+						$js_configs[ $bucket ][ $group ][ $index ] = self::strip_redundant_control_keys( $config, $unread_keys );
+					}
+				}
+			}
+
+			if ( ! empty( $js_configs['contextual_sub_controls'] ) && is_array( $js_configs['contextual_sub_controls'] ) ) {
+				foreach ( $js_configs['contextual_sub_controls'] as $name => $config ) {
+					$js_configs['contextual_sub_controls'][ $name ] = self::strip_redundant_control_keys( $config, $unread_keys );
+				}
+			}
+
+			return $js_configs;
+		}
+
+		/**
+		 * Strip unread keys and an empty description from a single control config.
+		 *
+		 * @since 4.14.5
+		 * @param mixed $config      Single control config.
+		 * @param array $unread_keys Keys to remove.
+		 * @return mixed
+		 */
+		private static function strip_redundant_control_keys( $config, $unread_keys ) {
+			if ( ! is_array( $config ) ) {
+				return $config;
+			}
+			foreach ( $unread_keys as $key ) {
+				unset( $config[ $key ] );
+			}
+			// wp.customize.Control defaults description to '' when the key is absent.
+			if ( array_key_exists( 'description', $config ) && ( null === $config['description'] || '' === $config['description'] ) ) {
+				unset( $config['description'] );
+			}
+			return $config;
+		}
+
+		/**
+		 * Dynamic setting options for the browser, without the PHP sanitize callbacks.
+		 *
+		 * customizer.js initializeDynamicSettings() only uses `default`, `type` and `transport`;
+		 * the callbacks stay in self::$dynamic_options for the customize_dynamic_setting_args filter.
+		 *
+		 * @since 4.14.5
+		 * @return array
+		 */
+		private static function get_dynamic_setting_options_for_js() {
+			$settings = isset( self::$dynamic_options['settings'] ) ? self::$dynamic_options['settings'] : array();
+			if ( ! is_array( $settings ) ) {
+				return array();
+			}
+			foreach ( $settings as $id => $setting ) {
+				// Entries can come from the astra_partials_config_cache option (:371); unsetting a string offset is fatal.
+				if ( is_array( $setting ) ) {
+					unset( $settings[ $id ]['sanitize_callback'] );
+				}
+			}
+			return $settings;
+		}
+
+		/**
 		 * Prepare tabbed sections.
 		 *
 		 * @return mixed|void
@@ -1194,76 +1360,86 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 		 * @since 3.0.0
 		 */
 		public function enqueue_customizer_scripts() {
-			// Localize variables for Dev mode > Customizer JS.
-			wp_localize_script(
-				'astra-custom-control-script',
-				'AstraBuilderCustomizerData',
-				array(
-					'contexts'                => self::get_contexts(),
-					'dynamic_setting_options' => self::$dynamic_options['settings'],
-					'choices'                 => self::get_choices(),
-					'js_configs'              => self::get_js_configs(),
-					'tabbed_sections'         => self::get_tabbed_sections(),
-					'component_limit'         => Astra_Builder_Helper::$component_limit,
-					'is_site_rtl'             => is_rtl(),
-					'defaults'                => $this->get_control_defaults(),
-					'isWP_5_9'                => astra_wp_version_compare( '5.8.99', '>=' ),
-					'googleFonts'             => array(),
-					'variantLabels'           => Astra_Font_Families::font_variant_labels(),
-					'upgradeUrl'              => array(
-						'default'        => astra_get_upgrade_url( 'customizer' ),
-						'global'         => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'global' ),
-						'header-builder' => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'header-builder' ),
-						'footer-builder' => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'footer-builder' ),
-						'sidebar'        => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'sidebar' ),
-						'menus'          => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'menus' ),
-						'woocommerce'    => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'woocommerce' ),
-						'blog-single'    => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'blog-single' ),
-						'blog-archive'   => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'blog-archive' ),
-						'hfb-pro-widget' => astra_get_pro_url( '/pricing/', 'free-theme', 'astra-header-footer', 'unlock-pro-widget' ),
-						'lifterlms'      => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'lifterlms' ),
-					),
-					/** @psalm-suppress RedundantCondition */
-					'is_woo_market_zip'       => ! ASTRA_THEME_ORG_VERSION,
-					'pro_active'              => defined( 'ASTRA_EXT_VER' ),
-					'pricingBar'              => ! defined( 'ASTRA_EXT_VER' ) ? array(
-						'text'       => __( "You\xe2\x80\x99re one step away \xe2\x80\x94 activate your license to access premium features.", 'astra' ),
-						'cta'        => __( 'Get your license now', 'astra' ),
-						'licenseUrl' => 'https://store.brainstormforce.com/account/?utm_source=free-theme&utm_medium=top-bar&utm_campaign=upgrade',
-					) : null,
+			// AstraBuilderCustomizerData is several MB; it is printed as a JSON data block by
+			// print_customizer_data_json() and parsed with JSON.parse(), which the JS engine handles
+			// faster than the equivalent object literal wp_localize_script() would inline.
+			$this->customizer_js_data = array(
+				'contexts'                => self::get_contexts(),
+				'dynamic_setting_options' => self::get_dynamic_setting_options_for_js(),
+				'choices'                 => self::get_choices(),
+				'js_configs'              => self::strip_redundant_js_config_keys( self::get_js_configs() ),
+				'tabbed_sections'         => self::get_tabbed_sections(),
+				'component_limit'         => Astra_Builder_Helper::$component_limit,
+				'is_site_rtl'             => is_rtl(),
+				'sale'                    => astra_get_bfcm_sale_data(),
+				'defaults'                => $this->get_control_defaults(),
+				'isWP_5_9'                => astra_wp_version_compare( '5.8.99', '>=' ),
+				'googleFonts'             => array(),
+				'variantLabels'           => Astra_Font_Families::font_variant_labels(),
+				'upgradeUrl'              => array(
+					'default'        => astra_get_upgrade_url( 'customizer' ),
+					'global'         => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'global' ),
+					'header-builder' => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'header-builder' ),
+					'footer-builder' => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'footer-builder' ),
+					'sidebar'        => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'sidebar' ),
+					'menus'          => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'menus' ),
+					'woocommerce'    => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'woocommerce' ),
+					'blog-single'    => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'blog-single' ),
+					'blog-archive'   => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'blog-archive' ),
+					'hfb-pro-widget' => astra_get_pro_url( '/pricing/', 'free-theme', 'astra-header-footer', 'unlock-pro-widget' ),
+					'lifterlms'      => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'lifterlms' ),
+					'accessibility'  => astra_get_pro_url( '/pricing/', 'free-theme', 'customizer', 'accessibility' ),
+				),
 				/** @psalm-suppress RedundantCondition */
-				)
+				'is_woo_market_zip'       => ! ASTRA_THEME_ORG_VERSION,
+				'pro_active'              => defined( 'ASTRA_EXT_VER' ),
+				'pricingBar'              => ! defined( 'ASTRA_EXT_VER' ) ? array(
+					'text'       => __( "You\xe2\x80\x99re one step away \xe2\x80\x94 activate your license to access premium features.", 'astra' ),
+					'cta'        => __( 'Get your license now', 'astra' ),
+					'licenseUrl' => 'https://store.brainstormforce.com/account/?utm_source=free-theme&utm_medium=top-bar&utm_campaign=upgrade',
+				) : null,
+			/** @psalm-suppress RedundantCondition */
 			);
 
-			if ( is_rtl() ) {
-				$builder_customizer_css_file = 'ast-builder-customizer-rtl';
-				$font_icon_picker_css_file   = 'font-icon-picker-rtl';
-			} else {
-				$builder_customizer_css_file = 'ast-builder-customizer';
-				$font_icon_picker_css_file   = 'font-icon-picker';
-			}
+			$customizer_data_script = <<<'JS'
+			var astraBuilderDataEl = document.getElementById( "astra-builder-customizer-data" );
+			var AstraBuilderCustomizerData = JSON.parse( astraBuilderDataEl?.textContent ?? "null" );
+			astraBuilderDataEl?.remove();
+			JS;
+
+			wp_add_inline_script(
+				'astra-custom-control-script',
+				$customizer_data_script,
+				'before'
+			);
+
+			$dir_name    = SCRIPT_DEBUG ? 'unminified' : 'minified';
+			$file_prefix = SCRIPT_DEBUG ? '' : '.min';
+			$rtl_suffix  = is_rtl() ? '-rtl' : '';
+
+			// Minified copies live in 'inc/assets/css/minified/' as '{name}.min.css' / '{name}.min-rtl.css'.
+			$inc_css_uri = ASTRA_THEME_URI . 'inc/assets/css/' . ( SCRIPT_DEBUG ? '' : 'minified/' );
 
 			// Enqueue Builder CSS.
 			wp_enqueue_style(
 				'ahfb-customizer-style',
-				ASTRA_THEME_URI . 'inc/assets/css/' . $builder_customizer_css_file . '.css',
+				$inc_css_uri . 'ast-builder-customizer' . $file_prefix . $rtl_suffix . '.css',
 				array( 'wp-components' ),
 				ASTRA_THEME_VERSION
 			);
 
 			wp_enqueue_style(
 				'ahfb-customizer-color-picker-style',
-				ASTRA_THEME_URI . 'inc/assets/css/' . $font_icon_picker_css_file . '.css',
+				$inc_css_uri . 'font-icon-picker' . $file_prefix . $rtl_suffix . '.css',
 				array( 'wp-components' ),
 				ASTRA_THEME_VERSION
 			);
 
-			$dir_name    = SCRIPT_DEBUG ? 'unminified' : 'minified';
-			$file_prefix = SCRIPT_DEBUG ? '' : '.min';
 			wp_enqueue_script(
 				'astra-google-fonts-loader',
 				ASTRA_THEME_URI . 'assets/js/' . $dir_name . '/customizer-google-fonts' . $file_prefix . '.js',
-				array( 'jquery', 'customize-controls' ),
+				// AstTypography (plain controls script) must be loaded first: it binds the astraGoogleFontsLoaded listener.
+				array( 'jquery', 'customize-controls', 'astra-custom-control-plain-script' ),
 				ASTRA_THEME_VERSION,
 				true
 			);
@@ -1438,6 +1614,14 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 				)
 			);
 
+			// Color controls render in React, so there is no PHP control class to register. The registry entry only supplies the sanitizer; other types stay off until their sanitizers are audited.
+			Astra_Customizer_Control_Base::add_control(
+				'ast-color',
+				array(
+					'sanitize_callback' => array( 'Astra_Customizer_Sanitizes', 'sanitize_alpha_color' ),
+				)
+			);
+
 			Astra_Customizer_Control_Base::add_control(
 				'ast-font',
 				array(
@@ -1465,8 +1649,8 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 			Astra_Customizer_Control_Base::add_control(
 				'ast-customizer-link',
 				array(
-					'callback'         => 'Astra_Control_Customizer_Link',
-					'santize_callback' => array( 'Astra_Customizer_Sanitizes', 'sanitize_customizer_links' ),
+					'callback'          => 'Astra_Control_Customizer_Link',
+					'sanitize_callback' => array( 'Astra_Customizer_Sanitizes', 'sanitize_customizer_links' ),
 				)
 			);
 
@@ -1927,7 +2111,12 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 		}
 
 		/**
-		 * Generates HTML for font dropdown.
+		 * Generates HTML for the font dropdown: default, system fonts and anything added on
+		 * `astra_customizer_font_list`.
+		 *
+		 * Google fonts are no longer inlined here. The list arrives through the `astra_load_google_fonts`
+		 * AJAX call (see customizer-google-fonts.js) and AstTypography._fontOptionsHtml() appends the
+		 * "Google" optgroup client-side, which keeps ~140 KB of HTML out of every customizer load.
 		 *
 		 * @return string
 		 */
@@ -1941,7 +2130,6 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 			<optgroup label="<?php echo esc_attr_e( 'Other System Fonts', 'astra' ); ?>">
 				<?php
 				$system_fonts = Astra_Font_Families::get_system_fonts();
-				$google_fonts = Astra_Font_Families::get_google_fonts();
 
 				foreach ( $system_fonts as $name => $variants ) {
 					?>
@@ -1956,20 +2144,7 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 			 * Filter to add custom font list into customizer.
 			 */
 			do_action( 'astra_customizer_font_list', '' );
-			?>
 
-			<optgroup label="Google">
-				<?php
-				foreach ( $google_fonts as $name => $single_font ) {
-					$category = astra_get_prop( $single_font, '1' );
-					?>
-					<option value="<?php echo "'" . esc_attr( $name ) . "', " . esc_attr( $category ); ?>"><?php echo esc_html( $name ); ?></option>
-					<?php
-				}
-				?>
-			</optgroup>
-
-			<?php
 			return ob_get_clean();
 		}
 
@@ -2003,7 +2178,8 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
 			$localize_array = array(
 				'headerBreakpoint'                     => astra_header_break_point(),
 				'includeAnchorsInHeadindsCss'          => Astra_Dynamic_CSS::anchors_in_css_selectors_heading(),
-				'googleFonts'                          => Astra_Font_Families::get_google_fonts(),
+				// customizer-preview.js only asks `fontName in googleFonts`; ship the names, not the variants.
+				'googleFonts'                          => array_fill_keys( array_keys( Astra_Font_Families::get_google_fonts() ), true ),
 				'page_builder_button_style_css'        => Astra_Dynamic_CSS::page_builder_button_style_css(),
 				'elementor_default_color_font_setting' => Astra_Dynamic_CSS::elementor_default_color_font_setting(),
 				'dynamic_partial_options'              => self::$dynamic_options['partials'],
@@ -2226,9 +2402,12 @@ if ( ! class_exists( 'Astra_Customizer' ) ) {
  * generate_logo_by_width(), is_astra_customizer(), logo_image_sizes()) remain
  * available because they don't require the instance. WP-Cron and WP-CLI are included
  * because customize_register also fires there, when core publishes a scheduled changeset.
+ * Elsewhere (e.g. REST), a plugin may build its own WP_Customize_Manager, so boot on its customize_register.
  */
 if ( Astra_Customizer::is_customizer_context() ) {
 	Astra_Customizer::get_instance();
+} else {
+	add_action( 'customize_register', array( 'Astra_Customizer', 'boot_for_manual_manager' ), PHP_INT_MIN );
 }
 
 /**
