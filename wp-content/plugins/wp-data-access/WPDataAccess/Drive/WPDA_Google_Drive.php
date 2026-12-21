@@ -8,8 +8,8 @@ use WPDataAccess\WPDA;
 // phpcs:disable PluginCheck.CodeAnalysis.Offloading.OffloadedContent
 class WPDA_Google_Drive extends WPDA_Drive {
 
-    const GOOGLE_CLIENT_ID     = '400971594152-30c2ro61ohe4jbb2jt09n9q86itnkjvm.apps.googleusercontent.com';
-    const GOOGLE_CLIENT_SECRET = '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';
+    const GOOGLE_CLIENT_ID     = '';
+    const GOOGLE_CLIENT_SECRET = '';
     const GOOGLE_REDIRECT_URI  = 'http://localhost';
 
     private $folder_id = '1xZ0CemnSlq_mnEC2860Q2W2i5n9rNAa1';

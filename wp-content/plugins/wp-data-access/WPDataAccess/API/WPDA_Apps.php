@@ -449,8 +449,6 @@ class WPDA_Apps extends WPDA_API_Core {
                     'validate_callback' => 'rest_validate_request_arg',
                 ),
                 'col'               => $this->get_param( 'col' ),
-                'colk'              => $this->get_param( 'col' ),
-                'colv'              => $this->get_param( 'col' ),
                 'cold'              => $this->get_param( 'key' ),
                 'cols'              => $this->get_param( 'cols' ),
                 'search'            => $this->get_param( 'search' ),
@@ -523,6 +521,18 @@ class WPDA_Apps extends WPDA_API_Core {
                     'type'              => 'integer',
                     'description'       => __( 'App Id', 'wp-data-access' ),
                     'sanitize_callback' => 'absint',
+                    'validate_callback' => 'rest_validate_request_arg',
+                ),
+                'appDbIds'        => array(
+                    'required'          => false,
+                    'type'              => 'array',
+                    'description'       => __( 'App Ids', 'wp-data-access' ),
+                    'sanitize_callback' => function ( $value ) {
+                        if ( !is_array( $value ) ) {
+                            return array();
+                        }
+                        return array_values( array_filter( array_map( 'absint', $value ) ) );
+                    },
                     'validate_callback' => 'rest_validate_request_arg',
                 ),
             ),
@@ -1131,8 +1141,23 @@ class WPDA_Apps extends WPDA_API_Core {
             if ( false === $column_names ) {
                 $column_names = array();
             }
-            $vals_verified = array_filter( $val, function ( $k ) use($column_names) {
-                return in_array( $k, $column_names );
+            $form_columns = array();
+            // Verify if column is updatable (= insert allowed)
+            if ( isset( $settings['form']['columns'] ) ) {
+                foreach ( $settings['form']['columns'] as $column ) {
+                    $form_columns[$column['columnName']] = $column['updatable'];
+                }
+            }
+            // Verify if column is required (= insert always allowed)
+            $wpda_list_columns = WPDA_List_Columns_Cache::get_list_columns( $dbs, $tbl );
+            $table_columns = $wpda_list_columns->get_table_columns();
+            foreach ( $table_columns as $column ) {
+                if ( isset( $column['is_nullable'] ) && 'NO' === $column['is_nullable'] ) {
+                    $form_columns[$column['column_name']] = true;
+                }
+            }
+            $vals_verified = array_filter( $val, function ( $k ) use($column_names, $form_columns) {
+                return isset( $form_columns[$k] ) && true === $form_columns[$k] && in_array( $k, $column_names );
             }, ARRAY_FILTER_USE_KEY );
             $default_where = '';
             // Get default where clause
@@ -1196,8 +1221,11 @@ class WPDA_Apps extends WPDA_API_Core {
             }
             $code_columns = array();
             $html_columns = array();
+            $form_columns = array();
+            // Verify if column is updatable
             if ( isset( $settings['form']['columns'] ) ) {
                 foreach ( $settings['form']['columns'] as $column ) {
+                    $form_columns[$column['columnName']] = $column['updatable'];
                     if ( isset( $column['allowHtml'] ) && false === $column['allowHtml'] ) {
                         $html_columns[] = $column['columnName'];
                     }
@@ -1220,8 +1248,8 @@ class WPDA_Apps extends WPDA_API_Core {
             $keys_verified = array_filter( $key, function ( $k ) use($column_names) {
                 return in_array( $k, $column_names );
             }, ARRAY_FILTER_USE_KEY );
-            $vals_verified = array_filter( $val, function ( $k ) use($column_names) {
-                return in_array( $k, $column_names );
+            $vals_verified = array_filter( $val, function ( $k ) use($column_names, $form_columns) {
+                return isset( $form_columns[$k] ) && true === $form_columns[$k] && in_array( $k, $column_names );
             }, ARRAY_FILTER_USE_KEY );
             $table_api = new WPDA_Table();
             return $table_api->update(
@@ -1313,8 +1341,6 @@ class WPDA_Apps extends WPDA_API_Core {
         $cnt_id = $request->get_param( 'cnt_id' );
         $target = $request->get_param( 'target' );
         $col = $request->get_param( 'col' );
-        $colk = $request->get_param( 'colk' );
-        $colv = $request->get_param( 'colv' );
         $cold = $request->get_param( 'cold' );
         $cols = $request->get_param( 'cols' );
         $search = $request->get_param( 'search' );
@@ -1366,6 +1392,8 @@ class WPDA_Apps extends WPDA_API_Core {
                     }
                 }
             }
+            $colk = '';
+            $colv = '';
             if ( isset( $lookup['columns'] ) && is_array( $lookup['columns'] ) ) {
                 foreach ( $lookup['columns'] as $column ) {
                     if ( $col === $column['columnName'] ) {
@@ -1374,13 +1402,15 @@ class WPDA_Apps extends WPDA_API_Core {
                         }
                         $lookup_dbs = $column['lookup']['dbs'];
                         $lookup_tbl = $column['lookup']['tbl'];
+                        $colk = $column['lookup']['key'];
+                        $colv = $column['lookup']['value'];
                         if ( isset( $column['columnName'], $column['lookup']['defaultWhere'] ) ) {
                             $default_where_lookup = $column['lookup']['defaultWhere'];
                         }
                     }
                 }
             }
-            if ( $lookup_dbs === null || $lookup_dbs === "" || $lookup_tbl === null || $lookup_tbl === "" ) {
+            if ( $lookup_dbs === null || $lookup_dbs === "" || $lookup_tbl === null || $lookup_tbl === "" || $colk === '' || $colv === '' ) {
                 return $this->bad_request();
             }
             $table_api = new WPDA_Table();
@@ -1507,6 +1537,72 @@ class WPDA_Apps extends WPDA_API_Core {
         return $qb->open( $request );
     }
 
+    private function rename_dbs(
+        $wpdb,
+        $dbs_destination,
+        $dbs_source,
+        $appDbId,
+        $debug_mode,
+        $errors,
+        &$renamed
+    ) {
+        $suppress_errors = $wpdb->suppress_errors;
+        $wpdb->suppress_errors( true );
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- plugin table
+        $sql = $wpdb->prepare( "update `{$wpdb->prefix}wpda_app_container` set `cnt_dbs` = %s where `cnt_dbs` = %s and app_id = %d", array($dbs_destination, $dbs_source, $appDbId) );
+        $result = $wpdb->query( $sql );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+        $renamed += $result;
+        if ( $debug_mode ) {
+            $debug[] = array(
+                'sql'    => $sql,
+                'result' => $result,
+            );
+        }
+        if ( '' !== $wpdb->last_error ) {
+            $errors[] = array(
+                'sql'   => $sql,
+                'error' => $wpdb->last_error,
+            );
+        }
+        $sql_content = array("update `{$wpdb->prefix}wpda_app_container` set `cnt_table` = replace(`cnt_table`, '\"dbs\":\"%1s\"', '\"dbs\":\"%1s\"') where `cnt_table` like '%\"dbs\":\"%1s\"%' and app_id = %d", "update `{$wpdb->prefix}wpda_app_container` set `cnt_form` = replace(`cnt_form`, '\"dbs\":\"%1s\"', '\"dbs\":\"%1s\"') where `cnt_form` like '%\"dbs\":\"%1s\"%' and app_id = %d");
+        foreach ( $sql_content as $sql ) {
+            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- plugin table
+            $result = $wpdb->query( $wpdb->prepare( $sql, array(
+                $dbs_source,
+                $dbs_destination,
+                $dbs_source,
+                $appDbId
+            ) ) );
+            $renamed += $result;
+            if ( $debug_mode ) {
+                $debug[] = array(
+                    'sql'    => $sql,
+                    'result' => $result,
+                );
+            }
+            if ( '' !== $wpdb->last_error ) {
+                $errors[] = array(
+                    'sql'   => $sql,
+                    'error' => $wpdb->last_error,
+                );
+            }
+        }
+        $context = array();
+        if ( $debug_mode ) {
+            $context['debug'] = $debug;
+        }
+        if ( 0 < count( $errors ) ) {
+            $context['errors'] = $errors;
+            return new \WP_Error('error', 'Failed renaming database', array(
+                'status'  => 401,
+                'context' => $context,
+            ));
+        }
+        $wpdb->suppress_errors( $suppress_errors );
+        return true;
+    }
+
     public function app_dbs_rename( $request ) {
         $dbs_source = $request->get_param( 'dbs_source' );
         $dbs_destination = $request->get_param( 'dbs_destination' );
@@ -1523,32 +1619,69 @@ class WPDA_Apps extends WPDA_API_Core {
         if ( $request->get_param( 'appDbId' ) ) {
             // Update app only
             $appDbId = $request->get_param( 'appDbId' );
-            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- plugin table
-            $sql = $wpdb->prepare( "update `{$wpdb->prefix}wpda_app_container` set `cnt_dbs` = %s where `cnt_dbs` = %s and app_id = %d", array($dbs_destination, $dbs_source, $appDbId) );
-            $result = $wpdb->query( $sql );
-            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-            $renamed += $result;
-            if ( $debug_mode ) {
-                $debug[] = array(
-                    'sql'    => $sql,
-                    'result' => $result,
-                );
+            $result = $this->rename_dbs(
+                $wpdb,
+                $dbs_destination,
+                $dbs_source,
+                $appDbId,
+                $debug_mode,
+                $errors,
+                $renamed
+            );
+            if ( is_wp_error( $result ) ) {
+                return $result;
             }
-            if ( '' !== $wpdb->last_error ) {
-                $errors[] = array(
-                    'sql'   => $sql,
-                    'error' => $wpdb->last_error,
-                );
-            }
-            $sql_content = array("update `{$wpdb->prefix}wpda_app_container` set `cnt_table` = replace(`cnt_table`, '\"dbs\":\"%1s\"', '\"dbs\":\"%1s\"') where `cnt_table` like '%\"dbs\":\"%1s\"%' and app_id = %d", "update `{$wpdb->prefix}wpda_app_container` set `cnt_form` = replace(`cnt_form`, '\"dbs\":\"%1s\"', '\"dbs\":\"%1s\"') where `cnt_form` like '%\"dbs\":\"%1s\"%' and app_id = %d");
-            foreach ( $sql_content as $sql ) {
-                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- plugin table
-                $result = $wpdb->query( $wpdb->prepare( $sql, array(
-                    $dbs_source,
+        } elseif ( $request->get_param( 'appDbIds' ) ) {
+            // Update appar of apps
+            $appDbIds = $request->get_param( 'appDbIds' );
+            foreach ( $appDbIds as $appDbId ) {
+                $result = $this->rename_dbs(
+                    $wpdb,
                     $dbs_destination,
                     $dbs_source,
-                    $appDbId
-                ) ) );
+                    $appDbId,
+                    $debug_mode,
+                    $errors,
+                    $renamed
+                );
+                if ( is_wp_error( $result ) ) {
+                    return $result;
+                }
+            }
+        } else {
+            // Rename all occurrences in repository tables and apps
+            $sqls = array(
+                "update `{$wpdb->prefix}wpda_publisher` set `pub_schema_name` = %s where `pub_schema_name` = %s",
+                "update `{$wpdb->prefix}wpda_project_page` set `page_schema_name` = %s where `page_schema_name` = %s",
+                "update `{$wpdb->prefix}wpda_project_table` set `wpda_schema_name` = %s where `wpda_schema_name` = %s",
+                "update `{$wpdb->prefix}wpda_media` set `media_schema_name` = %s where `media_schema_name` = %s",
+                "update `{$wpdb->prefix}wpda_menus` set `menu_schema_name` = %s where `menu_schema_name` = %s",
+                "update `{$wpdb->prefix}wpda_table_design` set `wpda_schema_name` = %s where `wpda_schema_name` = %s",
+                "update `{$wpdb->prefix}wpda_table_settings` set `wpda_schema_name` = %s where `wpda_schema_name` = %s",
+                "update `{$wpdb->prefix}wpda_app_container` set `cnt_dbs` = %s where `cnt_dbs` = %s"
+            );
+            foreach ( $sqls as $sql ) {
+                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- plugin table
+                $result = $wpdb->query( $wpdb->prepare( $sql, array($dbs_destination, $dbs_source) ) );
+                // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+                $renamed += $result;
+                if ( $debug_mode ) {
+                    $debug[] = array(
+                        'sql'    => $sql,
+                        'result' => $result,
+                    );
+                }
+                if ( '' !== $wpdb->last_error ) {
+                    $errors[] = array(
+                        'sql'   => $sql,
+                        'error' => $wpdb->last_error,
+                    );
+                }
+            }
+            $sql_content = array("update `{$wpdb->prefix}wpda_app_container` set `cnt_table` = replace(`cnt_table`, '\"dbs\":\"%1s\"', '\"dbs\":\"%1s\"') where `cnt_table` like '%\"dbs\":\"%1s\"%'", "update `{$wpdb->prefix}wpda_app_container` set `cnt_form` = replace(`cnt_form`, '\"dbs\":\"%1s\"', '\"dbs\":\"%1s\"') where `cnt_form` like '%\"dbs\":\"%1s\"%'");
+            foreach ( $sql_content as $sql ) {
+                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- plugin table
+                $result = $wpdb->query( $wpdb->prepare( $sql, array($dbs_source, $dbs_destination, $dbs_source) ) );
                 $renamed += $result;
                 if ( $debug_mode ) {
                     $debug[] = array(
@@ -1574,69 +1707,6 @@ class WPDA_Apps extends WPDA_API_Core {
                     'context' => $context,
                 ));
             }
-            return $this->WPDA_Rest_Response( sprintf( 
-                /* translators: %s = number of database substitutions */
-                __( 'Successfully renamed %s database occurrences', 'wp-data-access' ),
-                $renamed
-             ), null, $context );
-        }
-        // Rename all occurrences in repository tables and apps
-        $sqls = array(
-            "update `{$wpdb->prefix}wpda_publisher` set `pub_schema_name` = %s where `pub_schema_name` = %s",
-            "update `{$wpdb->prefix}wpda_project_page` set `page_schema_name` = %s where `page_schema_name` = %s",
-            "update `{$wpdb->prefix}wpda_project_table` set `wpda_schema_name` = %s where `wpda_schema_name` = %s",
-            "update `{$wpdb->prefix}wpda_media` set `media_schema_name` = %s where `media_schema_name` = %s",
-            "update `{$wpdb->prefix}wpda_menus` set `menu_schema_name` = %s where `menu_schema_name` = %s",
-            "update `{$wpdb->prefix}wpda_table_design` set `wpda_schema_name` = %s where `wpda_schema_name` = %s",
-            "update `{$wpdb->prefix}wpda_table_settings` set `wpda_schema_name` = %s where `wpda_schema_name` = %s",
-            "update `{$wpdb->prefix}wpda_app_container` set `cnt_dbs` = %s where `cnt_dbs` = %s"
-        );
-        foreach ( $sqls as $sql ) {
-            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- plugin table
-            $result = $wpdb->query( $wpdb->prepare( $sql, array($dbs_destination, $dbs_source) ) );
-            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-            $renamed += $result;
-            if ( $debug_mode ) {
-                $debug[] = array(
-                    'sql'    => $sql,
-                    'result' => $result,
-                );
-            }
-            if ( '' !== $wpdb->last_error ) {
-                $errors[] = array(
-                    'sql'   => $sql,
-                    'error' => $wpdb->last_error,
-                );
-            }
-        }
-        $sql_content = array("update `{$wpdb->prefix}wpda_app_container` set `cnt_table` = replace(`cnt_table`, '\"dbs\":\"%1s\"', '\"dbs\":\"%1s\"') where `cnt_table` like '%\"dbs\":\"%1s\"%'", "update `{$wpdb->prefix}wpda_app_container` set `cnt_form` = replace(`cnt_form`, '\"dbs\":\"%1s\"', '\"dbs\":\"%1s\"') where `cnt_form` like '%\"dbs\":\"%1s\"%'");
-        foreach ( $sql_content as $sql ) {
-            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- plugin table
-            $result = $wpdb->query( $wpdb->prepare( $sql, array($dbs_source, $dbs_destination, $dbs_source) ) );
-            $renamed += $result;
-            if ( $debug_mode ) {
-                $debug[] = array(
-                    'sql'    => $sql,
-                    'result' => $result,
-                );
-            }
-            if ( '' !== $wpdb->last_error ) {
-                $errors[] = array(
-                    'sql'   => $sql,
-                    'error' => $wpdb->last_error,
-                );
-            }
-        }
-        $context = array();
-        if ( $debug_mode ) {
-            $context['debug'] = $debug;
-        }
-        if ( 0 < count( $errors ) ) {
-            $context['errors'] = $errors;
-            return new \WP_Error('error', 'Failed renaming database', array(
-                'status'  => 401,
-                'context' => $context,
-            ));
         }
         return $this->WPDA_Rest_Response( sprintf( 
             /* translators: %s = number of database substitutions */

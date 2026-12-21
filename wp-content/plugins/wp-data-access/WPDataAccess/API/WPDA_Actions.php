@@ -2,7 +2,6 @@
 
 namespace WPDataAccess\API;
 
-use PDOException;
 use WPDataAccess\Connection\WPDADB;
 use WPDataAccess\Plugin_Table_Models\WPDA_Media_Model;
 use WPDataAccess\Plugin_Table_Models\WPDA_Table_Settings_Model;
@@ -20,7 +19,7 @@ class WPDA_Actions extends WPDA_API_Core {
         register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/rename', array(
             'methods'             => array('POST'),
             'callback'            => array($this, 'action_rename'),
-            'permission_callback' => '__return_true',
+            'permission_callback' => array($this, 'admins_only'),
             'args'                => array(
                 'dbs'      => $this->get_param( 'dbs', __( 'Local database name or remote connection string (does not accept system schemas)', 'wp-data-access' ) ),
                 'from_tbl' => $this->get_param( 'tbl', __( 'Source table name (does not rename WordPress tables)', 'wp-data-access' ) ),
@@ -30,7 +29,7 @@ class WPDA_Actions extends WPDA_API_Core {
         register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/copy', array(
             'methods'             => array('POST'),
             'callback'            => array($this, 'action_copy'),
-            'permission_callback' => '__return_true',
+            'permission_callback' => array($this, 'admins_only'),
             'args'                => array(
                 'from_dbs'  => $this->get_param( 'dbs', __( 'Source database name or remote connection string', 'wp-data-access' ) ),
                 'to_dbs'    => $this->get_param( 'dbs', __( 'Destination database name or remote connection string', 'wp-data-access' ) ),
@@ -49,7 +48,7 @@ class WPDA_Actions extends WPDA_API_Core {
         register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/copy/start', array(
             'methods'             => array('POST'),
             'callback'            => array($this, 'action_copy_start'),
-            'permission_callback' => '__return_true',
+            'permission_callback' => array($this, 'admins_only'),
             'args'                => array(
                 'copy_key' => $this->get_param( 'copy_key' ),
             ),
@@ -57,7 +56,7 @@ class WPDA_Actions extends WPDA_API_Core {
         register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/copy/cancel', array(
             'methods'             => array('POST'),
             'callback'            => array($this, 'action_copy_cancel'),
-            'permission_callback' => '__return_true',
+            'permission_callback' => array($this, 'admins_only'),
             'args'                => array(
                 'copy_key' => $this->get_param( 'copy_key' ),
             ),
@@ -65,7 +64,7 @@ class WPDA_Actions extends WPDA_API_Core {
         register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/truncate', array(
             'methods'             => array('POST'),
             'callback'            => array($this, 'action_truncate'),
-            'permission_callback' => '__return_true',
+            'permission_callback' => array($this, 'admins_only'),
             'args'                => array(
                 'dbs' => $this->get_param( 'dbs', __( 'Local database name or remote connection string (does not accept system schemas)', 'wp-data-access' ) ),
                 'tbl' => $this->get_param( 'tbl', __( 'Source table name (does not truncate WordPress tables)', 'wp-data-access' ) ),
@@ -74,7 +73,7 @@ class WPDA_Actions extends WPDA_API_Core {
         register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/drop', array(
             'methods'             => array('POST'),
             'callback'            => array($this, 'action_drop'),
-            'permission_callback' => '__return_true',
+            'permission_callback' => array($this, 'admins_only'),
             'args'                => array(
                 'dbs' => $this->get_param( 'dbs', __( 'Local database name or remote connection string (does not accept system schemas)', 'wp-data-access' ) ),
                 'tbl' => $this->get_param( 'tbl', __( 'Source table name (does not drop WordPress tables)', 'wp-data-access' ) ),
@@ -84,12 +83,12 @@ class WPDA_Actions extends WPDA_API_Core {
         register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/import', array(
             'methods'             => array('POST'),
             'callback'            => array($this, 'action_import'),
-            'permission_callback' => '__return_true',
+            'permission_callback' => array($this, 'admins_only'),
         ) );
         register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/mail', array(
             'methods'             => array('POST'),
             'callback'            => array($this, 'action_mail'),
-            'permission_callback' => '__return_true',
+            'permission_callback' => array($this, 'admins_only'),
             'args'                => array(
                 'to'      => array(
                     'required'          => false,
@@ -117,7 +116,7 @@ class WPDA_Actions extends WPDA_API_Core {
         register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/get_row_count', array(
             'methods'             => array('POST'),
             'callback'            => array($this, 'action_get_row_count'),
-            'permission_callback' => '__return_true',
+            'permission_callback' => array($this, 'admins_only'),
             'args'                => array(
                 'dbs' => $this->get_param( 'dbs', __( 'Local database name or remote connection string', 'wp-data-access' ) ),
                 'tbl' => $this->get_param( 'tbl', __( 'Table name', 'wp-data-access' ) ),
@@ -126,22 +125,72 @@ class WPDA_Actions extends WPDA_API_Core {
         register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/update_row_count', array(
             'methods'             => array('POST'),
             'callback'            => array($this, 'action_update_row_count'),
-            'permission_callback' => '__return_true',
+            'permission_callback' => array($this, 'admins_only'),
             'args'                => array(
                 'dbs' => $this->get_param( 'dbs', __( 'Local database name or remote connection string', 'wp-data-access' ) ),
                 'tbl' => $this->get_param( 'tbl', __( 'Table name', 'wp-data-access' ) ),
                 'cnt' => $this->get_param( 'row_count', __( 'Hard row count estimation', 'wp-data-access' ) ),
             ),
         ) );
+        register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/analyze', array(
+            'methods'             => array('POST'),
+            'callback'            => array($this, 'action_analyze'),
+            'permission_callback' => array($this, 'admins_only'),
+            'args'                => array(
+                'dbs' => $this->get_param( 'dbs', __( 'Local database name or remote connection string', 'wp-data-access' ) ),
+                'tbl' => $this->get_param( 'tbl', __( 'Source table name', 'wp-data-access' ) ),
+            ),
+        ) );
+        register_rest_route( WPDA_API::WPDA_NAMESPACE, 'action/optimize', array(
+            'methods'             => array('POST'),
+            'callback'            => array($this, 'action_optimize'),
+            'permission_callback' => array($this, 'admins_only'),
+            'args'                => array(
+                'dbs' => $this->get_param( 'dbs', __( 'Local database name or remote connection string (does not accept system schemas)', 'wp-data-access' ) ),
+                'tbl' => $this->get_param( 'tbl', __( 'Source table name (does not optimize WordPress tables)', 'wp-data-access' ) ),
+            ),
+        ) );
+    }
+
+    public function action_analyze( $request ) {
+        $dbs = $request->get_param( 'dbs' );
+        $tbl = $request->get_param( 'tbl' );
+        if ( '' === $dbs || '' === $tbl ) {
+            return $this->bad_request();
+        }
+        $msg = $this->analyze( $dbs, $tbl );
+        if ( '' === $msg ) {
+            return $this->WPDA_Rest_Response( __( 'Table successfully analyzed', 'wp-data-access' ) );
+        } else {
+            return new \WP_Error('error', $msg, array(
+                'status' => 403,
+            ));
+        }
+    }
+
+    public function action_optimize( $request ) {
+        $dbs = $request->get_param( 'dbs' );
+        $tbl = $request->get_param( 'tbl' );
+        if ( '' === $dbs || '' === $tbl ) {
+            return $this->bad_request();
+        }
+        if ( $this->is_system_schema( $dbs ) ) {
+            return $this->unauthorized();
+        }
+        if ( $this->is_wp_table( $dbs, $tbl ) ) {
+            return $this->unauthorized();
+        }
+        $msg = $this->optimize( $dbs, $tbl );
+        if ( '' === $msg ) {
+            return $this->WPDA_Rest_Response( __( 'Table successfully optimized', 'wp-data-access' ) );
+        } else {
+            return new \WP_Error('error', $msg, array(
+                'status' => 403,
+            ));
+        }
     }
 
     public function action_update_row_count( $request ) {
-        if ( !$this->current_user_can_access() ) {
-            return $this->unauthorized();
-        }
-        if ( !$this->current_user_token_valid( $request ) ) {
-            return $this->invalid_nonce();
-        }
         $dbs = $request->get_param( 'dbs' );
         $tbl = $request->get_param( 'tbl' );
         $cnt = $request->get_param( 'cnt' );
@@ -163,12 +212,6 @@ class WPDA_Actions extends WPDA_API_Core {
     }
 
     public function action_get_row_count( $request ) {
-        if ( !$this->current_user_can_access() ) {
-            return $this->unauthorized();
-        }
-        if ( !$this->current_user_token_valid( $request ) ) {
-            return $this->invalid_nonce();
-        }
         $dbs = $request->get_param( 'dbs' );
         $tbl = $request->get_param( 'tbl' );
         $count = $this->get_row_count( $dbs, $tbl );
@@ -176,12 +219,6 @@ class WPDA_Actions extends WPDA_API_Core {
     }
 
     public function action_set_row_count( $request ) {
-        if ( !$this->current_user_can_access() ) {
-            return $this->unauthorized();
-        }
-        if ( !$this->current_user_token_valid( $request ) ) {
-            return $this->invalid_nonce();
-        }
         $dbs = $request->get_param( 'dbs' );
         $tbl = $request->get_param( 'tbl' );
         $count = $this->get_row_count( $dbs, $tbl );
@@ -196,7 +233,7 @@ class WPDA_Actions extends WPDA_API_Core {
         }
         $suppress_errors = $wpdadb->suppress_errors;
         $wpdadb->suppress_errors = true;
-        $count = $wpdadb->get_results( $wpdadb->prepare( 'select count(*) from `%1s`', array($tbl) ), 'ARRAY_N' );
+        $count = $wpdadb->get_results( $wpdadb->prepare( 'select count(*) from %i', array($tbl) ), 'ARRAY_N' );
         $wpdadb->suppress_errors = $suppress_errors;
         if ( $wpdadb->last_error !== '' ) {
             WPDA::wpda_log_wp_error( $wpdadb->last_error );
@@ -205,12 +242,6 @@ class WPDA_Actions extends WPDA_API_Core {
     }
 
     public function action_mail( $request ) {
-        if ( !$this->current_user_can_access() ) {
-            return $this->unauthorized();
-        }
-        if ( !$this->current_user_token_valid( $request ) ) {
-            return $this->invalid_nonce();
-        }
         $to = $request['to'];
         $subject = $request['subject'];
         $message = $request['message'];
@@ -218,12 +249,6 @@ class WPDA_Actions extends WPDA_API_Core {
     }
 
     public function action_import( $request ) {
-        if ( !$this->current_user_can_access() ) {
-            return $this->unauthorized();
-        }
-        if ( !$this->current_user_token_valid( $request ) ) {
-            return $this->invalid_nonce();
-        }
         $dbs = $this->sanitize_db_identifier( $request->get_param( 'dbs' ) );
         $files = $request->get_file_params();
         $response = array();
@@ -309,20 +334,16 @@ class WPDA_Actions extends WPDA_API_Core {
     }
 
     public function action_drop( $request ) {
-        if ( !$this->current_user_can_access() ) {
-            return $this->unauthorized();
-        }
-        if ( !$this->current_user_token_valid( $request ) ) {
-            return $this->invalid_nonce();
-        }
         $dbs = $request->get_param( 'dbs' );
         $tbl = $request->get_param( 'tbl' );
         $typ = $request->get_param( 'typ' );
         if ( '' === $dbs || '' === $tbl ) {
             return $this->bad_request();
         }
-        global $wpdb;
-        if ( $wpdb->dbname === $dbs && in_array( $tbl, $wpdb->tables() ) ) {
+        if ( $this->is_system_schema( $dbs ) ) {
+            return $this->unauthorized();
+        }
+        if ( $this->is_wp_table( $dbs, $tbl ) ) {
             return $this->unauthorized();
         }
         $msg = $this->drop( $dbs, $tbl, $typ );
@@ -340,19 +361,15 @@ class WPDA_Actions extends WPDA_API_Core {
     }
 
     public function action_truncate( $request ) {
-        if ( !$this->current_user_can_access() ) {
-            return $this->unauthorized();
-        }
-        if ( !$this->current_user_token_valid( $request ) ) {
-            return $this->invalid_nonce();
-        }
         $dbs = $request->get_param( 'dbs' );
         $tbl = $request->get_param( 'tbl' );
         if ( '' === $dbs || '' === $tbl ) {
             return $this->bad_request();
         }
-        global $wpdb;
-        if ( $wpdb->dbname === $dbs && in_array( $tbl, $wpdb->tables() ) ) {
+        if ( $this->is_system_schema( $dbs ) ) {
+            return $this->unauthorized();
+        }
+        if ( $this->is_wp_table( $dbs, $tbl ) ) {
             return $this->unauthorized();
         }
         $msg = $this->truncate( $dbs, $tbl );
@@ -366,12 +383,6 @@ class WPDA_Actions extends WPDA_API_Core {
     }
 
     public function action_copy( $request ) {
-        if ( !$this->current_user_can_access() ) {
-            return $this->unauthorized();
-        }
-        if ( !$this->current_user_token_valid( $request ) ) {
-            return $this->invalid_nonce();
-        }
         $from_dbs = $request->get_param( 'from_dbs' );
         $to_dbs = $request->get_param( 'to_dbs' );
         $from_tbl = $request->get_param( 'from_tbl' );
@@ -399,12 +410,6 @@ class WPDA_Actions extends WPDA_API_Core {
     }
 
     public function action_copy_start( $request ) {
-        if ( !$this->current_user_can_access() ) {
-            return $this->unauthorized();
-        }
-        if ( !$this->current_user_token_valid( $request ) ) {
-            return $this->invalid_nonce();
-        }
         if ( !WPDA::current_user_is_admin() ) {
             return $this->unauthorized();
         }
@@ -417,12 +422,6 @@ class WPDA_Actions extends WPDA_API_Core {
     }
 
     public function action_copy_cancel( $request ) {
-        if ( !$this->current_user_can_access() ) {
-            return $this->unauthorized();
-        }
-        if ( !$this->current_user_token_valid( $request ) ) {
-            return $this->invalid_nonce();
-        }
         if ( !WPDA::current_user_is_admin() ) {
             return $this->unauthorized();
         }
@@ -435,12 +434,6 @@ class WPDA_Actions extends WPDA_API_Core {
     }
 
     public function action_rename( $request ) {
-        if ( !$this->current_user_can_access() ) {
-            return $this->unauthorized();
-        }
-        if ( !$this->current_user_token_valid( $request ) ) {
-            return $this->invalid_nonce();
-        }
         $dbs = $request->get_param( 'dbs' );
         $from_tbl = $request->get_param( 'from_tbl' );
         $to_tbl = $request->get_param( 'to_tbl' );
@@ -448,11 +441,10 @@ class WPDA_Actions extends WPDA_API_Core {
         if ( '' === $dbs || '' === $from_tbl || '' === $to_tbl ) {
             return $this->bad_request();
         }
-        if ( 'information_schema' === $dbs || 'mysql' === $dbs || 'performance_schema' === $dbs || 'sys' === $dbs || '' === $dbs ) {
+        if ( $this->is_system_schema( $dbs ) ) {
             return $this->unauthorized();
         }
-        global $wpdb;
-        if ( $wpdb->dbname === $dbs && in_array( $from_tbl, $wpdb->tables() ) ) {
+        if ( $this->is_wp_table( $dbs, $from_tbl ) ) {
             return $this->unauthorized();
         }
         $msg = $this->rename( $dbs, $from_tbl, $to_tbl );
@@ -481,7 +473,7 @@ class WPDA_Actions extends WPDA_API_Core {
         }
         $suppress_errors = $wpdadb->suppress_errors;
         $wpdadb->suppress_errors = true;
-        $wpdadb->query( $wpdadb->prepare( 'rename table `%1s` to `%1s`', array($from_tbl, $to_tbl) ) );
+        $wpdadb->query( $wpdadb->prepare( 'rename table %i to %i', array($from_tbl, $to_tbl) ) );
         $wpdadb->suppress_errors = $suppress_errors;
         return $wpdadb->last_error;
     }
@@ -515,7 +507,7 @@ class WPDA_Actions extends WPDA_API_Core {
         // Get create table statement.
         // NO_TABLE_OPTIONS is deprecated in V8
         // $wpdadb_from->query( "SET sql_mode = 'NO_TABLE_OPTIONS'" );
-        $sql_cmd = $wpdadb_from->get_results( $wpdadb_from->prepare( 'show create table `%1s`', array($from_tbl) ), 'ARRAY_A' );
+        $sql_cmd = $wpdadb_from->get_results( $wpdadb_from->prepare( 'show create table %i', array($from_tbl) ), 'ARRAY_A' );
         // Check for errors.
         if ( '' !== $wpdadb_from->last_error ) {
             $wpdadb_from->suppress_errors = $suppress_errors_from;
@@ -572,7 +564,7 @@ class WPDA_Actions extends WPDA_API_Core {
             $wpdadb_to->save_queries = false;
             while ( !$loop_done ) {
                 // Get rows.
-                $rows = $wpdadb_from->get_results( $wpdadb_from->prepare( 'select * from `%1s` limit %d offset %d', array($from_tbl, $buffer_size, $index * $buffer_size) ), 'ARRAY_A' );
+                $rows = $wpdadb_from->get_results( $wpdadb_from->prepare( 'select * from %i limit %d offset %d', array($from_tbl, $buffer_size, $index * $buffer_size) ), 'ARRAY_A' );
                 // Process rows.
                 foreach ( $rows as $row ) {
                     $wpdadb_to->insert( $to_tbl, $row );
@@ -639,6 +631,40 @@ class WPDA_Actions extends WPDA_API_Core {
         return maybe_unserialize( $in_progress );
     }
 
+    private function optimize( $dbs, $tbl ) {
+        // All values have already been validated and sanitized in the rest route registration.
+        if ( !WPDA::current_user_is_admin() ) {
+            return 'Unauthorized';
+        }
+        $wpdadb = WPDADB::get_db_connection( $dbs );
+        if ( null === $wpdadb ) {
+            /* translators: %s = database name */
+            return sprintf( __( 'Remote database %s not available', 'wp-data-access' ), esc_attr( $dbs ) );
+        }
+        $suppress_errors = $wpdadb->suppress_errors;
+        $wpdadb->suppress_errors = true;
+        $wpdadb->query( $wpdadb->prepare( 'optimize table %i', array($tbl) ) );
+        $wpdadb->suppress_errors = $suppress_errors;
+        return $wpdadb->last_error;
+    }
+
+    private function analyze( $dbs, $tbl ) {
+        // All values have already been validated and sanitized in the rest route registration.
+        if ( !WPDA::current_user_is_admin() ) {
+            return 'Unauthorized';
+        }
+        $wpdadb = WPDADB::get_db_connection( $dbs );
+        if ( null === $wpdadb ) {
+            /* translators: %s = database name */
+            return sprintf( __( 'Remote database %s not available', 'wp-data-access' ), esc_attr( $dbs ) );
+        }
+        $suppress_errors = $wpdadb->suppress_errors;
+        $wpdadb->suppress_errors = true;
+        $wpdadb->query( $wpdadb->prepare( 'analyze table %i', array($tbl) ) );
+        $wpdadb->suppress_errors = $suppress_errors;
+        return $wpdadb->last_error;
+    }
+
     private function truncate( $dbs, $tbl ) {
         // All values have already been validated and sanitized in the rest route registration.
         if ( !WPDA::current_user_is_admin() ) {
@@ -651,7 +677,7 @@ class WPDA_Actions extends WPDA_API_Core {
         }
         $suppress_errors = $wpdadb->suppress_errors;
         $wpdadb->suppress_errors = true;
-        $wpdadb->query( $wpdadb->prepare( 'truncate table `%1s`', array($tbl) ) );
+        $wpdadb->query( $wpdadb->prepare( 'truncate table %i', array($tbl) ) );
         $wpdadb->suppress_errors = $suppress_errors;
         return $wpdadb->last_error;
     }
@@ -669,9 +695,9 @@ class WPDA_Actions extends WPDA_API_Core {
         $suppress_errors = $wpdadb->suppress_errors;
         $wpdadb->suppress_errors = true;
         if ( 1 === $typ ) {
-            $wpdadb->query( $wpdadb->prepare( 'drop view `%1s`', array($tbl) ) );
+            $wpdadb->query( $wpdadb->prepare( 'drop view %i', array($tbl) ) );
         } else {
-            $wpdadb->query( $wpdadb->prepare( 'drop table `%1s`', array($tbl) ) );
+            $wpdadb->query( $wpdadb->prepare( 'drop table %i', array($tbl) ) );
         }
         if ( '' !== $wpdadb->last_error ) {
             return $wpdadb->last_error;
@@ -686,11 +712,11 @@ class WPDA_Actions extends WPDA_API_Core {
         $suppress = $wpdb->suppress_errors( true );
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders, WordPress.DB.PreparedSQLPlaceholders.UnquotedComplexPlaceholder -- plugin table
         // Table settings...
-        $wpdb->query( $wpdb->prepare( 'delete from `%1s` where wpda_schema_name = %s and wpda_table_name = %s ', array(WPDA::remove_backticks( WPDA_Table_Settings_Model::get_base_table_name() ), $dbs, $tbl) ) );
+        $wpdb->query( $wpdb->prepare( 'delete from %i where wpda_schema_name = %s and wpda_table_name = %s ', array(WPDA::remove_backticks( WPDA_Table_Settings_Model::get_base_table_name() ), $dbs, $tbl) ) );
         // WordPress media library columns...
-        $wpdb->query( $wpdb->prepare( 'delete from `%1s` where media_schema_name = %s and media_table_name = %s ', array(WPDA::remove_backticks( WPDA_Media_Model::get_base_table_name() ), $dbs, $tbl) ) );
+        $wpdb->query( $wpdb->prepare( 'delete from %i where media_schema_name = %s and media_table_name = %s ', array(WPDA::remove_backticks( WPDA_Media_Model::get_base_table_name() ), $dbs, $tbl) ) );
         // Data menus...
-        $wpdb->query( $wpdb->prepare( 'delete from `%1s` where menu_schema_name = %s and menu_table_name = %s ', array(WPDA::remove_backticks( WPDA_User_Menus_Model::get_base_table_name() ), $dbs, $tbl) ) );
+        $wpdb->query( $wpdb->prepare( 'delete from %i where menu_schema_name = %s and menu_table_name = %s ', array(WPDA::remove_backticks( WPDA_User_Menus_Model::get_base_table_name() ), $dbs, $tbl) ) );
         $wpdb->suppress_errors( $suppress );
     }
 
@@ -765,6 +791,15 @@ class WPDA_Actions extends WPDA_API_Core {
             );
         }
         // phpcs:enable WordPress.WP.I18n.MissingTranslatorsComment
+    }
+
+    private function is_system_schema( $dbs ) {
+        return 'information_schema' === $dbs || 'mysql' === $dbs || 'performance_schema' === $dbs || 'sys' === $dbs;
+    }
+
+    private function is_wp_table( $dbs, $tbl ) {
+        global $wpdb;
+        return $wpdb->dbname === $dbs && in_array( $tbl, $wpdb->tables() );
     }
 
 }

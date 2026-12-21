@@ -410,7 +410,9 @@ class WPDA_Data_Tables {
                         return __( 'ERROR: Column', 'wp-data-access' ) . ' ' . esc_attr( $column ) . ' ' . __( 'not found', 'wp-data-access' );
                     }
                 } else {
-                    $this->hyperlink_positions[] = $i;
+                    if ( is_numeric( substr( $column, 15 ) ) ) {
+                        $this->hyperlink_positions[] = $i;
+                    }
                 }
                 $i++;
             }
@@ -437,7 +439,9 @@ class WPDA_Data_Tables {
             if ( 'wpda_hyperlink_' !== substr( $this->columns[$i], 0, 15 ) ) {
                 $column_label = ( isset( $this->column_labels[$this->columns[$i]] ) ? $this->column_labels[$this->columns[$i]] : $this->columns[$i] );
             } else {
-                $column_label = $hyperlinks[substr( $this->columns[$i], strrpos( $this->columns[$i], '_' ) + 1 )];
+                if ( is_numeric( substr( $this->columns[$i], 15 ) ) ) {
+                    $column_label = $hyperlinks[substr( $this->columns[$i], strrpos( $this->columns[$i], '_' ) + 1 )];
+                }
             }
             $data_type = WPDA::get_type( $this->wpda_list_columns->get_column_data_type( $this->columns[$i] ) );
             $data_type_class = "wpda_format_{$data_type}";
@@ -574,7 +578,9 @@ class WPDA_Data_Tables {
             if ( 'wpda_hyperlink_' !== substr( $column, 0, 15 ) ) {
                 $column_label = ( isset( $this->column_labels[$column] ) ? $this->column_labels[$column] : $column );
             } else {
-                $column_label = $hyperlinks[substr( $column, strrpos( $column, '_' ) + 1 )];
+                if ( is_numeric( substr( $column, 15 ) ) ) {
+                    $column_label = $hyperlinks[substr( $column, strrpos( $column, '_' ) + 1 )];
+                }
             }
             if ( 'header' === $header2 || 'both' === $header2 ) {
                 $html_search .= "<td class=\"{$class}\" data-column_name_search=\"{$column}\" data-column_name_label=\"{$column_label}\"></td>";
@@ -814,7 +820,9 @@ class WPDA_Data_Tables {
                         wp_die();
                     }
                 } else {
-                    $has_dynamic_hyperlinks = true;
+                    if ( is_numeric( substr( $column, 15 ) ) ) {
+                        $has_dynamic_hyperlinks = true;
+                    }
                 }
             }
             if ( $has_dynamic_hyperlinks ) {
@@ -967,8 +975,10 @@ class WPDA_Data_Tables {
         $hyperlinks_column_index = array();
         foreach ( $column_array as $col ) {
             if ( 'wpda_hyperlink_' === substr( $col, 0, 15 ) ) {
-                $update[$col] = "'x' as {$col}";
-                $hyperlinks_column_index[$i] = substr( $col, 15 );
+                if ( is_numeric( substr( $col, 15 ) ) ) {
+                    $update[$col] = $wpdadb->prepare( "'x' as %i", $col );
+                    $hyperlinks_column_index[$i] = substr( $col, 15 );
+                }
             } else {
                 $update[$col] = '`' . str_replace( '`', '', $col ) . '`';
             }
@@ -1030,36 +1040,43 @@ class WPDA_Data_Tables {
             foreach ( $hyperlinks_column_index as $key => $value ) {
                 if ( isset( $hyperlinks[$value] ) ) {
                     $hyperlink_html = ( isset( $hyperlinks[$value]['hyperlink_html'] ) ? $hyperlinks[$value]['hyperlink_html'] : '' );
-                    if ( '' !== $hyperlink_html ) {
-                        $i = 0;
-                        foreach ( $column_array as $column ) {
-                            $column_name = str_replace( '`', '', $column );
-                            $hyperlink_html = str_replace( "\$\${$column_name}\$\$", $row[$i], $hyperlink_html );
-                            $i++;
-                        }
+                    if ( '' === $hyperlink_html ) {
+                        $row[$key] = '';
                     }
-                    $macro = new WPDA_Macro($hyperlink_html);
-                    $hyperlink_html = $macro->exe_macro();
-                    if ( '' !== $hyperlink_html ) {
-                        if ( false !== strpos( ltrim( $hyperlink_html ), '&lt;' ) ) {
-                            $row[$key] = html_entity_decode( $hyperlink_html );
+                    $item = array();
+                    $i = 0;
+                    foreach ( $column_array as $column ) {
+                        $column_name = str_replace( '`', '', $column );
+                        $item[$column_name] = $row[$i];
+                        $i++;
+                    }
+                    if ( false !== strpos( ltrim( $hyperlink_html ), '&lt;' ) ) {
+                        $macro = new WPDA_Macro(WPDA::substitute( html_entity_decode( $hyperlink_html ), $item ));
+                        $row[$key] = $macro->exe_macro();
+                    } else {
+                        $hyperlink_obj = json_decode( $hyperlink_html, true );
+                        if ( !is_array( $hyperlink_obj ) ) {
+                            $hyperlink_label = ( isset( $hyperlinks[$value]['hyperlink_label'] ) ? $hyperlinks[$value]['hyperlink_label'] : '' );
+                            $row[$key] = '<a href="' . esc_url( WPDA::substitute( $hyperlink_html, $item ), array(
+                                'http',
+                                'https',
+                                'mailto',
+                                'tel'
+                            ) ) . '"' . (( isset( $hyperlink->hyperlink_target ) && true === $hyperlink->hyperlink_target ? 'target="_blank" rel="noopener noreferrer"' : '' )) . '>' . esc_html( wp_strip_all_tags( $hyperlink_label ) ) . '</a>';
                         } else {
-                            $hyperlink_obj = json_decode( $hyperlink_html, true );
-                            if ( !is_array( $hyperlink_obj ) ) {
-                                $hyperlink_label = ( isset( $hyperlinks[$value]['hyperlink_label'] ) ? $hyperlinks[$value]['hyperlink_label'] : '' );
-                                $row[$key] = '<a href="' . esc_url( $hyperlink_html ) . '"' . (( isset( $hyperlink->hyperlink_target ) && true === $hyperlink->hyperlink_target ? 'target="_blank" rel="noopener noreferrer"' : '' )) . '>' . esc_html( $hyperlink_label ) . '</a>';
+                            $hyperlink_label = ( isset( $hyperlink_obj['label'] ) ? $hyperlink_obj['label'] : '' );
+                            $hyperlink_url = ( isset( $hyperlink_obj['url'] ) ? $hyperlink_obj['url'] : '' );
+                            if ( '' === $hyperlink_url ) {
+                                $row[$key] = esc_html( wp_strip_all_tags( $hyperlink_label ) );
                             } else {
-                                $hyperlink_label = ( isset( $hyperlink_obj['label'] ) ? $hyperlink_obj['label'] : '' );
-                                $hyperlink_url = ( isset( $hyperlink_obj['url'] ) ? $hyperlink_obj['url'] : '' );
-                                if ( '' === $hyperlink_url ) {
-                                    $row[$key] = esc_html( $hyperlink_label );
-                                } else {
-                                    $row[$key] = '<a href="' . esc_url( $hyperlink_url ) . '"' . (( isset( $hyperlink->hyperlink_target ) && true === $hyperlink->hyperlink_target ? 'target="_blank" rel="noopener noreferrer"' : '' )) . '>' . esc_html( $hyperlink_label ) . '</a>';
-                                }
+                                $row[$key] = '<a href="' . esc_url( WPDA::substitute( $hyperlink_url, $item ), array(
+                                    'http',
+                                    'https',
+                                    'mailto',
+                                    'tel'
+                                ) ) . '"' . (( isset( $hyperlink->hyperlink_target ) && true === $hyperlink->hyperlink_target ? 'target="_blank" rel="noopener noreferrer"' : '' )) . '>' . esc_html( wp_strip_all_tags( $hyperlink_label ) ) . '</a>';
                             }
                         }
-                    } else {
-                        $row[$key] = '';
                     }
                 } else {
                     $row[$key] = 'ERROR';

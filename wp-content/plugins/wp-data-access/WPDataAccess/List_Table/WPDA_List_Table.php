@@ -916,36 +916,41 @@ class WPDA_List_Table extends Wordpress_Original\WP_List_Table {
                 return sprintf( '%1$s %2$s', $this->render_column_content( $item, $column_name ), $this->row_actions( $actions ) );
             }
         } else {
-            if ( substr( $column_name, 0, 15 ) === 'wpda_hyperlink_' ) {
+            if ( strlen( $column_name ) > 15 && substr( $column_name, 0, 15 ) === 'wpda_hyperlink_' ) {
                 $hyperlink_no = substr( $column_name, 15 );
                 if ( isset( $this->wpda_table_settings->hyperlinks[$hyperlink_no] ) ) {
                     $hyperlink = $this->wpda_table_settings->hyperlinks[$hyperlink_no];
+                    $hyperlink_label = ( isset( $hyperlink->hyperlink_label ) ? $hyperlink->hyperlink_label : '' );
                     $hyperlink_html = ( isset( $hyperlink->hyperlink_html ) ? $hyperlink->hyperlink_html : '' );
-                    if ( '' !== $hyperlink_html ) {
-                        // Substitute values.
-                        foreach ( $item as $key => $value ) {
-                            $hyperlink_html = str_replace( "\$\${$key}\$\$", str_replace( ' ', '%20', (string) $value ), $hyperlink_html );
-                        }
+                    if ( '' === $hyperlink_label || '' === $hyperlink_html ) {
+                        return '';
                     }
-                    $macro = new WPDA_Macro($hyperlink_html);
-                    $hyperlink_html = $macro->exe_macro();
-                    if ( '' !== $hyperlink_html ) {
-                        if ( false !== strpos( ltrim( $hyperlink_html ), '&lt;' ) ) {
-                            return html_entity_decode( $hyperlink_html );
+                    if ( false !== strpos( ltrim( $hyperlink_html ), '&lt;' ) ) {
+                        $macro = new WPDA_Macro(WPDA::substitute( html_entity_decode( $hyperlink_html ), $item ));
+                        return $macro->exe_macro();
+                    } else {
+                        $hyperlink_obj = json_decode( $hyperlink_html, true );
+                        if ( !is_array( $hyperlink_obj ) ) {
+                            return '<a href="' . esc_url( WPDA::substitute( $hyperlink_html, $item ), array(
+                                'http',
+                                'https',
+                                'mailto',
+                                'tel'
+                            ) ) . '"' . (( isset( $hyperlink->hyperlink_target ) && true === $hyperlink->hyperlink_target ? 'target="_blank" rel="noopener noreferrer"' : '' )) . '>' . esc_html( wp_strip_all_tags( $hyperlink_label ) ) . '</a>';
                         } else {
-                            try {
-                                $hyperlink_obj = json_decode( $hyperlink_html, true );
-                            } catch ( \Exception $e ) {
-                            }
                             $hyperlink_label = ( isset( $hyperlink_obj['label'] ) ? $hyperlink_obj['label'] : '' );
                             $hyperlink_url = ( isset( $hyperlink_obj['url'] ) ? $hyperlink_obj['url'] : '' );
                             if ( '' === $hyperlink_url ) {
-                                return esc_html( rawurldecode( $hyperlink_label ) );
+                                return esc_html( wp_strip_all_tags( $hyperlink_label ) );
+                            } else {
+                                return '<a href="' . esc_url( WPDA::substitute( $hyperlink_url, $item ), array(
+                                    'http',
+                                    'https',
+                                    'mailto',
+                                    'tel'
+                                ) ) . '"' . (( isset( $hyperlink->hyperlink_target ) && true === $hyperlink->hyperlink_target ? 'target="_blank" rel="noopener noreferrer"' : '' )) . '>' . esc_html( wp_strip_all_tags( $hyperlink_label ) ) . '</a>';
                             }
-                            return '<a href="' . esc_url( $hyperlink_url ) . '"' . (( isset( $hyperlink->hyperlink_target ) && true === $hyperlink->hyperlink_target ? "target='_blank'" : '' )) . '>' . esc_html( rawurldecode( $hyperlink_label ) ) . '</a>';
                         }
-                    } else {
-                        return '';
                     }
                 }
                 return 'ERROR';
@@ -992,14 +997,14 @@ class WPDA_List_Table extends Wordpress_Original\WP_List_Table {
                                 if ( '' === $hyperlink['url'] ) {
                                     return '';
                                 } else {
-                                    return "<a href='" . esc_url_raw( $hyperlink['url'] ) . "' target='" . esc_attr( $hyperlink['target'] ) . "'>" . esc_attr( $hyperlink['label'] ) . "</a>";
+                                    return '<a href="' . esc_url( $hyperlink['url'] ) . '" target="' . esc_attr( $hyperlink['target'] ) . '">' . esc_attr( wp_strip_all_tags( $hyperlink['label'] ) ) . '</a>';
                                 }
                             } else {
                                 return '';
                             }
                         } else {
                             $hyperlink_label = $this->wpda_list_columns->get_column_label( $column_name );
-                            return "<a href='" . esc_url_raw( $item[$column_name] ) . "' target='_blank'>" . esc_attr( $hyperlink_label ) . "</a>";
+                            return '<a href="' . esc_url( $item[$column_name] ) . '" target="_blank">' . esc_attr( wp_strip_all_tags( $hyperlink_label ) ) . '</a>';
                         }
                     }
                 } elseif ( 'Audio' === $media_type ) {

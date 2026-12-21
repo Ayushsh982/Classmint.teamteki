@@ -664,8 +664,13 @@ class WPDA_Table extends WPDA_API_Core {
             foreach ( $sanitized_column_values as $col => $val ) {
                 $select_columns[] = $col;
                 $select_column_placeholders[] = '%i';
-                $select_values[] = $val;
-                $select_value_placeholders[] = '%s';
+                if ( null === $val ) {
+                    $select_values[] = 'null';
+                    $select_value_placeholders[] = '%1$s';
+                } else {
+                    $select_values[] = $val;
+                    $select_value_placeholders[] = '%s';
+                }
             }
             $sql_values = implode( ', ', $select_value_placeholders );
             $sql_columns = implode( ', ', $select_column_placeholders );
@@ -1108,7 +1113,6 @@ class WPDA_Table extends WPDA_API_Core {
             );
             if ( $this->current_user_can_access() && isset( $search_global['s'], $search_global['c'] ) ) {
                 // Perform global search (admins only)
-                // ???
                 $wpda_list_columns = WPDA_List_Columns_Cache::get_list_columns( $dbs, $tbl );
                 $table_columns = $wpda_list_columns->get_table_columns();
                 $where_global = WPDA::construct_where_clause(
@@ -1562,19 +1566,35 @@ class WPDA_Table extends WPDA_API_Core {
         $html_columns = array()
     ) {
         $wpda_list_columns = WPDA_List_Columns_Cache::get_list_columns( $dbs, $tbl );
-        $sanitized_column_values = [];
+        $sanitized_column_values = array();
         foreach ( $column_values as $column_name => $column_value ) {
-            $column_value = $column_values[$column_name];
+            if ( null !== $column_value && !is_scalar( $column_value ) ) {
+                $column_value = '';
+            }
+            if ( null !== $column_value && !is_user_logged_in() ) {
+                $column_value = (string) $column_value;
+                for ($i = 0; $i < 5; $i++) {
+                    $decoded = html_entity_decode( $column_value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+                    if ( $decoded === $column_value ) {
+                        break;
+                    }
+                    $column_value = $decoded;
+                }
+            }
             switch ( $wpda_list_columns->get_column_data_type( $column_name ) ) {
                 case 'tinytext':
                 case 'text':
                 case 'mediumtext':
                 case 'longtext':
                     if ( null !== $column_value ) {
-                        if ( in_array( $column_name, $html_columns ) ) {
-                            $column_value = sanitize_textarea_field( $column_value );
+                        if ( is_user_logged_in() ) {
+                            if ( in_array( $column_name, $html_columns ) ) {
+                                $column_value = sanitize_textarea_field( $column_value );
+                            } else {
+                                $column_value = wp_kses_post( $column_value );
+                            }
                         } else {
-                            $column_value = wp_kses_post( $column_value );
+                            $column_value = sanitize_textarea_field( $column_value );
                         }
                     }
                     break;

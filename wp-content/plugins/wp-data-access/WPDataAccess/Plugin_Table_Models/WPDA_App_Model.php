@@ -48,9 +48,22 @@ namespace WPDataAccess\Plugin_Table_Models {
 
 			global $wpdb;
 			return $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin table
-				$wpdb->prepare(
-					'SELECT * FROM `%1s` ORDER BY app_name', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders
+				$wpdb->prepare('
+						SELECT %i.*
+						, %i.`app_id` as `app_id_master`
+						, %i.`seq_nr` as `app_seq_nr`
+						FROM %i
+						LEFT JOIN %i ON %i.`app_id_detail` = %i.`app_id`
+						ORDER BY %i.app_name
+					',
 					array(
+						WPDA::remove_backticks( self::get_base_table_name() ),
+						WPDA::remove_backticks( WPDA_App_Apps_Model::get_base_table_name() ),
+						WPDA::remove_backticks( WPDA_App_Apps_Model::get_base_table_name() ),
+						WPDA::remove_backticks( self::get_base_table_name() ),
+						WPDA::remove_backticks( WPDA_App_Apps_Model::get_base_table_name() ),
+						WPDA::remove_backticks( WPDA_App_Apps_Model::get_base_table_name() ),
+						WPDA::remove_backticks( self::get_base_table_name() ),
 						WPDA::remove_backticks( self::get_base_table_name() ),
 					)
 				), // db call ok; no-cache ok.
@@ -59,7 +72,7 @@ namespace WPDataAccess\Plugin_Table_Models {
 
 		}
 
-        public static function has_any() {
+		public static function has_any() {
 
             global $wpdb;
             $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin table

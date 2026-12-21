@@ -61,6 +61,11 @@
     min-height: unset;
 }
 
+.wpda-pp-container .pp-container-explorer .pp-sub-container-explorer header .pp-explorer-bulk-actions .MuiInputBase-root,
+.wpda-pp-container .pp-container-explorer .pp-sub-container-explorer header .pp-explorer-bulk-actions button {
+    height: 46px;
+}
+
 .wpda-pp-container .entry-content thead th, .entry-content tr th,
 .wpda-pp-container-explorer .entry-content thead th, .entry-content tr th {
     color: inherit;
@@ -70,20 +75,12 @@
     margin-bottom: 30px;
 }
 
-.wrap.wpda-explorer-backend .wpda-pp-container .pp-container-explorer header .MuiToolbar-root button {
-    color: rgb(66, 66, 66);
-}
-
 .wrap.wpda-explorer-backend .wpda-pp-container .pp-container-explorer header .MuiToolbar-root .MuiPaper-root button {
     color: #fff;
 }
 
 .wrap.wpda-explorer-backend .wpda-pp-container .pp-container-explorer .pp-component header .MuiToolbar-root button {
     color: inherit;
-}
-
-.wrap.wpda-explorer-backend .wpda-pp-container .pp-container-explorer header.pp-bulk-actions-container .MuiToolbar-root button {
-    color: #fff;
 }
 
 .wrap.wpda-explorer-backend .wpda-pp-container .pp-container-explorer .pp-sub-container-explorer li.pp-data-exporer-database-tree-item:first-of-type {
@@ -330,6 +327,6 @@ div[role=presentation].MuiDialog-root.MuiModal-root input[type=checkbox]:disable
     padding: 22px 14px;
 }
 
-.wrap.wpda-apps-backend .MuiSelect-select {
-    padding: 20px 14px;
+.wrap.wpda-apps-backend nav ul li {
+    margin-bottom: 0;
 }

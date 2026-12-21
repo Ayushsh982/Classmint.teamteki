@@ -20,23 +20,9 @@ namespace WPDataAccess\WPDA_Navi {
 		private function header() {
             ?>
 			<div class="wpda-navi-container-header">
-				<div class="wpda-navi-container-header-title">
-					<div>
-						<h1>
-							Welcome to WP Data Access
-						</h1>
-
-						<h2>
-                            A powerful data-driven App Builder with an intuitive Table Builder, a highly customizable Form Builder and interactive Chart support in 35 languages
-						</h2>
-					</div>
-
-					<div></div>
-				</div>
-
-				<div class="wpda-navi-container-header-image">
-					<img src="<?php echo esc_attr( plugins_url('../../assets/images/coding-isometric-01-blauw.png', __FILE__ ) ); ?>" alt="laptop" />
-				</div>
+                <h1 class="wp-heading-inline">
+                    WP Data Access
+                </h1>
 			</div>
 			<?php
 			WPDA::load_wp_tables();
@@ -234,17 +220,22 @@ namespace WPDataAccess\WPDA_Navi {
 						<div class="wpda-navi-container-content-item-facts whats-new">
 							<ul>
                                 <li>
+                                    <a href="?page=wpda_navi-affiliation" class="whatsnew">
+                                        ⭐⭐⭐ Affiliates Program Live ⭐⭐⭐
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="https://docs.rad.wpdataaccess.com/table-builder/menu/table/bulk-actions.html#toggle-select-all" target="_blank" class="whatsnew">
+                                        Changed "toggle select all" behavior
+                                    </a>
+                                </li>
+                                <li>
                                     <a href="https://docs.legacy.wpdataaccess.com/docs/from-legacy-to-apps/"
                                        target="_blank"
                                        class="wpda_tooltip whatsnew"
                                        title="Contact us if you need assistance"
                                     >
                                         Removed legacy tool activation and deactivation.
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="?page=wpda_navi-affiliation" class="whatsnew">
-                                        ⭐⭐⭐ Affiliates Program ⭐⭐⭐<br/>Become our ambassador and earn on every referral.
                                     </a>
                                 </li>
                                 <li>

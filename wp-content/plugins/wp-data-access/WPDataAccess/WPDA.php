@@ -8,7 +8,8 @@
 
 namespace WPDataAccess {
 
-	use WP_Data_Access_Admin;
+    use DOMDocument;
+    use WP_Data_Access_Admin;
 	use WPDataAccess\Connection\WPDADB;
 	use WPDataAccess\Data_Dictionary\WPDA_Dictionary_Lists;
 	use WPDataAccess\Data_Dictionary\WPDA_List_Columns_Cache;
@@ -53,8 +54,8 @@ namespace WPDataAccess {
 		/**
 		 * Option wpda_version and it's default value
 		 */
-		const OPTION_WPDA_VERSION         = array( 'wpda_version', '5.5.93' );
-		const OPTION_WPDA_CLIENT_VERSION  = array( 'wpda_client_version', '1.0.91' );
+		const OPTION_WPDA_VERSION         = array( 'wpda_version', '5.5.96' );
+		const OPTION_WPDA_CLIENT_VERSION  = array( 'wpda_client_version', '1.0.96' );
 		const OPTION_WPDA_UPGRADED        = array( 'wpda_upgraded', false );
 		/**
 		 * Option wpda_setup_error and it's default value
@@ -1756,6 +1757,46 @@ namespace WPDataAccess {
             return false;
         }
 
-	}
+        public static function substitute( $content, $item ) {
+
+            foreach ( $item as $key => $value ) {
+                if ( ! is_scalar( $value ) && null !== $value ) {
+                    $value = '';
+                }
+
+                $value = (string) $value;
+
+                for ( $i = 0; $i < 5; $i++ ) {
+                    $decoded = html_entity_decode(
+                            $value,
+                            ENT_QUOTES | ENT_HTML5,
+                            'UTF-8'
+                    );
+
+                    if ( $decoded === $value ) {
+                        break;
+                    }
+
+                    $value = $decoded;
+                }
+
+                $value = wp_strip_all_tags( $value );
+
+                $content = str_replace(
+                        "\$\${$key}\$\$",
+                        htmlspecialchars(
+                                $value,
+                                ENT_QUOTES | ENT_SUBSTITUTE,
+                                'UTF-8',
+                                true
+                        ),
+                        $content
+                );
+            }
+
+            return $content;
+        }
+
+    }
 
 }
