@@ -32,6 +32,21 @@ use Throwable;
  */
 class OpenAiAjax extends AbstractAjax {
 	/**
+	 * Methods allowed to call via 'lp-load-ajax'.
+	 *
+	 * @var string[]
+	 */
+	protected static $actions = [
+		'openai_generate_prompt_course',
+		'openai_generate_data_course',
+		'openai_create_course',
+		'openai_generate_prompt',
+		'openai_generate_data',
+		'openai_generate_image',
+		'openai_apply_image_feature',
+	];
+
+	/**
 	 * Generate prompt course with AI
 	 */
 	public function openai_generate_prompt_course() {
@@ -47,6 +62,7 @@ class OpenAiAjax extends AbstractAjax {
 			$data_str = LP_Request::get_param( 'data' );
 			$params   = LP_Helper::json_decode( $data_str, true );
 			$prompt   = Config::instance()->get( 'prompt-create-course', 'settings/openAi', compact( 'params' ) );
+			$prompt   = apply_filters( 'lp-openai-prompt-create-course', $prompt, $params );
 
 			$response->data    = $prompt;
 			$response->status  = 'success';
@@ -260,6 +276,8 @@ class OpenAiAjax extends AbstractAjax {
 					$prompt = '';
 					break;
 			}
+
+			$prompt = apply_filters( 'lp-openai-prompt-generated', $prompt, $params, $lp_prompt_type );
 
 			$response->data    = $prompt;
 			$response->status  = 'success';
