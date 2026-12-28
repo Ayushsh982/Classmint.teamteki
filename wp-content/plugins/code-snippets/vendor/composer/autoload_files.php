@@ -7,5 +7,4 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'b1ada0eb618777c05225569c0c6d0f01' => $baseDir . '/php/Admin/Menus/Manage/Manage_Menu.php',
-    '0c65a72b0cd567f18036e10348c996c7' => $baseDir . '/php/Utils/requests.php',
 );

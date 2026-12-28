@@ -28,6 +28,7 @@ return array(
     'Code_Snippets\\Client\\Welcome_Client' => $baseDir . '/php/Client/Welcome_Client.php',
     'Code_Snippets\\Controller\\Cloud_Search_Controller' => $baseDir . '/php/Controller/Cloud_Search_Controller.php',
     'Code_Snippets\\Core\\DB' => $baseDir . '/php/Core/DB.php',
+    'Code_Snippets\\Core\\Editions' => $baseDir . '/php/Core/Editions.php',
     'Code_Snippets\\Core\\Licensing' => $baseDir . '/php/Core/Licensing.php',
     'Code_Snippets\\Core\\Uninstaller' => $baseDir . '/php/Core/Uninstaller.php',
     'Code_Snippets\\Core\\Upgrader' => $baseDir . '/php/Core/Upgrader.php',

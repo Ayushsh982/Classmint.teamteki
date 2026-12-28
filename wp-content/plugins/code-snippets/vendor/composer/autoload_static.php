@@ -8,7 +8,6 @@ class ComposerStaticInit118984772f6b448937a6130f407c8a8b
 {
     public static $files = array (
         'b1ada0eb618777c05225569c0c6d0f01' => __DIR__ . '/../..' . '/php/Admin/Menus/Manage/Manage_Menu.php',
-        '0c65a72b0cd567f18036e10348c996c7' => __DIR__ . '/../..' . '/php/Utils/requests.php',
     );
 
     public static $prefixLengthsPsr4 = array (
@@ -66,6 +65,7 @@ class ComposerStaticInit118984772f6b448937a6130f407c8a8b
         'Code_Snippets\\Client\\Welcome_Client' => __DIR__ . '/../..' . '/php/Client/Welcome_Client.php',
         'Code_Snippets\\Controller\\Cloud_Search_Controller' => __DIR__ . '/../..' . '/php/Controller/Cloud_Search_Controller.php',
         'Code_Snippets\\Core\\DB' => __DIR__ . '/../..' . '/php/Core/DB.php',
+        'Code_Snippets\\Core\\Editions' => __DIR__ . '/../..' . '/php/Core/Editions.php',
         'Code_Snippets\\Core\\Licensing' => __DIR__ . '/../..' . '/php/Core/Licensing.php',
         'Code_Snippets\\Core\\Uninstaller' => __DIR__ . '/../..' . '/php/Core/Uninstaller.php',
         'Code_Snippets\\Core\\Upgrader' => __DIR__ . '/../..' . '/php/Core/Upgrader.php',

@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'codesnippetspro/code-snippets',
-        'pretty_version' => 'v4.1.1',
-        'version' => '4.1.1.0',
-        'reference' => '6f3102d76c880c5f55bb236326714f0fbff3fa46',
+        'pretty_version' => 'v4.2.0',
+        'version' => '4.2.0.0',
+        'reference' => '11ee8f39e0354a4cef8aeef816bf0cb85ad66a16',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'codesnippetspro/code-snippets' => array(
-            'pretty_version' => 'v4.1.1',
-            'version' => '4.1.1.0',
-            'reference' => '6f3102d76c880c5f55bb236326714f0fbff3fa46',
+            'pretty_version' => 'v4.2.0',
+            'version' => '4.2.0.0',
+            'reference' => '11ee8f39e0354a4cef8aeef816bf0cb85ad66a16',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
